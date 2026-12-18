@@ -2,7 +2,7 @@
  * The small things that move on the campaign map: chimney and volcano
  * smoke, flames, wisps in Jake's wood, the river's current, glints on the
  * water, the waterfall, embers and bubbles in the lava, the windmill's
- * sails and stars that blink. The chimney smoke and the sails are drawn
+ * sails, banners, birds crossing and stars that blink. The chimney smoke and the sails are drawn
  * here, not in the painting.
  *
  * The map itself is one still painting. Where these things are comes from
@@ -22,8 +22,16 @@ const LIFE = OVERWORLD.life;
 const PX = LIFE.pixel;
 
 /** How long each clock takes to go round, in ms. */
-const CLOCKS = { flame: 520, bubble: 1900, mill: 9000, fall: 900, glint: 2300, flow: 2100, star: 3700, smoke: 4200, wisp: 5300 };
+const CLOCKS = { flame: 520, flap: 640, cloth: 1500, bird: 46000, bubble: 1900, mill: 9000, fall: 900, glint: 2300, flow: 2100, star: 3700, smoke: 4200, wisp: 5300 };
 type Clock = keyof typeof CLOCKS;
+
+/** Birds: when in the crossing each sets off (0 to 1), the height it flies
+ *  at (map units) and its place in its flock (painted pixels). */
+const BIRDS: [number, number, number, number][] = [
+  [0, 1500, 0, 0], [0, 1500, -6, 4], [0, 1500, -7, -5],
+  [0.45, 2350, 0, 0], [0.45, 2350, -7, 3],
+  [0.75, 800, 0, 0], [0.75, 800, -5, -4], [0.75, 800, -11, 1],
+];
 
 /**
  * A value that follows `shape` (given 0 to 1, once round the clock) but
@@ -165,6 +173,27 @@ function MapLife({ k, running }: { k: number; running: boolean }) {
       });
     });
 
+    // Banners stir: a fold of shadow crosses the cloth.
+    LIFE.banners.forEach(([x, y], i) =>
+      out.push(
+        <Animated.View
+          key={`banner${i}`}
+          style={[
+            styles.dot,
+            {
+              left: x * k,
+              top: y * k,
+              width: px,
+              height: 10 * px,
+              backgroundColor: '#000000',
+              opacity: phased(clocks.cloth, scatter(i, 3), bump(0, 1, 0.3)),
+              transform: [{ translateX: phased(clocks.cloth, scatter(i, 3), (t) => t * 5 * px) }],
+            },
+          ]}
+        />,
+      ),
+    );
+
     // The lava bubbles: a bubble swells in each pool, bursts with a flash,
     // and another starts somewhere else in it.
     LIFE.bubbles.forEach(([x, y, r], i) => {
@@ -288,6 +317,44 @@ function MapLife({ k, running }: { k: number; running: boolean }) {
     [k, px, clocks, fall.height],
   );
 
+  // Birds cross the land now and then, a few at a time, wings beating.
+  const birds = useMemo(() => {
+    const span = OVERWORLD.width * k + 80 * px;
+    return BIRDS.map(([start, y, dx, dy], i) => {
+      const wing = (up: boolean) => phased(clocks.flap, scatter(i), (t) => ((t < 0.5) === up ? 1 : 0));
+      const part = (key: string, col: number, row: number, opacity?: Animated.AnimatedInterpolation<number>) => (
+        <Animated.View
+          key={key}
+          style={[
+            styles.dot,
+            { left: col * px, top: row * px, width: px, height: px, backgroundColor: '#181820' },
+            opacity ? { opacity } : null,
+          ]}
+        />
+      );
+      return (
+        <Animated.View
+          key={i}
+          style={{
+            position: 'absolute',
+            left: -40 * px + dx * px,
+            top: y * k + dy * px,
+            transform: [
+              { translateX: phased(clocks.bird, start, (t) => t * span, 2) },
+              { translateY: phased(clocks.bird, start, (t) => Math.sin(t * 9 * Math.PI) * 6 * px, 36) },
+            ],
+          }}
+        >
+          {part('body', 1, 1)}
+          {part('lu', 0, 0, wing(true))}
+          {part('ru', 2, 0, wing(true))}
+          {part('ld', 0, 2, wing(false))}
+          {part('rd', 2, 2, wing(false))}
+        </Animated.View>
+      );
+    });
+  }, [k, px, clocks]);
+
   // The windmill's sails, turning about the hub.
   const sails = LIFE.sailsSize * k;
   const turn = useMemo(
@@ -298,6 +365,7 @@ function MapLife({ k, running }: { k: number; running: boolean }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {things}
+      {birds}
       {LIFE.sails.map(([x, y], i) => (
         <Animated.Image
           key={i}

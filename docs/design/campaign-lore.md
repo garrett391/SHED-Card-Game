@@ -197,6 +197,11 @@ screen and a button brings you back to them. With every table restored,
 tapping the line at the top ("Something stirs beyond the fog…") pans to
 the tower.
 
+A button in the bottom-left corner shows the whole land at once, small,
+with markers only. Tapping anywhere on it, or on a marker, goes back in
+close on that spot. Nothing is laid over the painting (markers, heroes,
+animations) until the painting itself has loaded.
+
 The land: Jake's old wood in the south-west (deep forest, the campfire
 clearing, one giant elder tree hung with lanterns, wisps between the
 trunks); farmland and the village of The Spreading on a river (cottages,
@@ -226,7 +231,8 @@ The painting is still, but small things move over it: smoke from the
 village chimneys and the volcano, the campfire and torches, the wisps in
 Jake's wood, ripples running down the river, glints on the river and
 lake, the waterfall, embers in the lava, bubbles that swell and burst in
-the lava pools and the crater, the windmill's sails turning, and stars
+the lava pools and the crater, the windmill's sails turning, a fold of
+shadow crossing each banner, birds flying over now and then, and stars
 that blink. The chimney smoke and the sails (`assets/map/sails.png`) are
 not in the painting at all: the app draws them, so they can move. The map script notes where each is (`life` in
 overworld.json) and `src/components/MapLife.tsx` animates a few pixels

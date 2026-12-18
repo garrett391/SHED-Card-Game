@@ -41,7 +41,7 @@ import {
 } from 'react-native';
 import { theme } from '../src/components/theme';
 import MapLife from '../src/components/MapLife';
-import { ChevronRight, LocateFixed, Lock, Star, Trophy } from 'lucide-react-native';
+import { ChevronRight, LocateFixed, Lock, Map as MapIcon, Star, Trophy, ZoomIn } from 'lucide-react-native';
 import { RULE_PRESETS, PRESET_ORDER } from '../src/campaign/presets';
 import { MAP_SCENES, DEFAULT_SCENE } from '../src/campaign/mapMeta';
 import { isUnlocked, useCampaignStore } from '../src/store/campaignStore';
@@ -118,7 +118,15 @@ export default function CampaignScreen() {
   // Map units → screen points. A phone's width shows `viewWidth` map
   // pixels, the scale the landmarks were painted for; the rest is a pan
   // away. Capped so a wide browser window doesn't blow the art up.
-  const k = Math.min(width, MAX_VIEW_W) / OVERWORLD.viewWidth;
+  // Or the whole land at once, small: the overview.
+  const [overview, setOverview] = useState(false);
+  const closeK = Math.min(width, MAX_VIEW_W) / OVERWORLD.viewWidth;
+  const wholeK = Math.min(width / OVERWORLD.width, viewportH / OVERWORLD.height);
+  const k = overview ? Math.min(wholeK, closeK) : closeK;
+  // Where to centre once the view has changed scale (map units).
+  const lookAt = useRef<NodePos | null>(null);
+  // The painting takes a moment to load; nothing is laid over it until then.
+  const [painted, setPainted] = useState(false);
   const mapW = OVERWORLD.width * k;
   const mapH = OVERWORLD.height * k;
 
@@ -158,7 +166,8 @@ export default function CampaignScreen() {
         PRESET_ORDER.indexOf(from) === PRESET_ORDER.indexOf(focusId) - 1;
       if (!movedOn) {
         walk.setValue(1);
-        centreOn(pos, false);
+        centreOn(lookAt.current ?? pos, false);
+        lookAt.current = null;
         return;
       }
       walk.setValue(0);
@@ -190,7 +199,10 @@ export default function CampaignScreen() {
   useFocusEffect(
     useCallback(() => {
       setInFront(true);
-      return () => setInFront(false);
+      return () => {
+        setInFront(false);
+        setOverview(false);
+      };
     }, []),
   );
   useEffect(() => {
@@ -263,6 +275,8 @@ export default function CampaignScreen() {
             showsVerticalScrollIndicator={false}
             onScroll={onScrollY}
             scrollEventThrottle={64}
+            // The overview may be shorter than the screen: sit it in the middle.
+            contentContainerStyle={mapH < viewportH ? { paddingVertical: (viewportH - mapH) / 2 } : undefined}
           >
             <ScrollView
               ref={sideScrollRef}
@@ -275,16 +289,30 @@ export default function CampaignScreen() {
               contentContainerStyle={mapW < width ? { paddingHorizontal: (width - mapW) / 2 } : undefined}
             >
             <View style={{ width: mapW, height: mapH }}>
-              <Image
-                source={MAP_IMAGE}
-                style={{ width: mapW, height: mapH }}
-                resizeMode="stretch"
-                accessibilityIgnoresInvertColors
-              />
-              <MapLife k={k} running={inFront && !lessMotion} />
+              <Pressable
+                // In the overview, tapping the land goes in close on that spot.
+                disabled={!overview}
+                onPress={(e) => {
+                  // (a mouse click on the web carries offsetX/Y instead)
+                  const at = e.nativeEvent as unknown as Record<string, number | undefined>;
+                  const x = at.locationX ?? at.offsetX;
+                  const y = at.locationY ?? at.offsetY;
+                  lookAt.current = x != null && y != null ? { x: x / k, y: y / k } : null;
+                  setOverview(false);
+                }}
+              >
+                <Image
+                  source={MAP_IMAGE}
+                  style={{ width: mapW, height: mapH }}
+                  resizeMode="stretch"
+                  accessibilityIgnoresInvertColors
+                  onLoad={() => setPainted(true)}
+                />
+              </Pressable>
+              {painted && <MapLife k={k} running={inFront && !lessMotion} />}
               {PRESET_ORDER.map((id, i) => {
                 const pos = NODE_POS[id];
-                if (!pos) return null; // not painted yet; see the map script
+                if (!pos || !painted) return null; // not painted yet; see the map script
                 const prevName =
                   i > 0 ? RULE_PRESETS[PRESET_ORDER[i - 1]].name : null;
                 return (
@@ -296,8 +324,15 @@ export default function CampaignScreen() {
                     preset={RULE_PRESETS[id]}
                     scene={MAP_SCENES[id] ?? DEFAULT_SCENE}
                     state={stateFor(id)}
+                    small={overview}
                     unlockHint={prevName ? `Beat ${prevName} to unlock` : null}
                     onPress={() => {
+                      if (overview) {
+                        // from the overview, a tap goes in close on the node
+                        lookAt.current = pos;
+                        setOverview(false);
+                        return;
+                      }
                       // Every visit plays the node's cutscene (Skip is on
                       // screen), which continues to setup itself.
                       router.push({
@@ -311,7 +346,7 @@ export default function CampaignScreen() {
               {/* Once every table is restored, Chris's tower (painted
                   scenery) replays the ending. Not a node: nothing to play
                   there yet. */}
-              {allDone && (
+              {allDone && painted && !overview && (
                 <>
                   <Pressable
                     onPress={playEnding}
@@ -344,7 +379,7 @@ export default function CampaignScreen() {
                   </Pressable>
                 </>
               )}
-              {NODE_POS[focusId] && (
+              {NODE_POS[focusId] && painted && (
                 <Animated.View
                   pointerEvents="none"
                   style={{
@@ -369,7 +404,31 @@ export default function CampaignScreen() {
             </ScrollView>
           </ScrollView>
         )}
-        {!heroesInView && !walking && NODE_POS[focusId] && (
+        {!walking && (
+          <Pressable
+            onPress={() => {
+              // back in close on wherever the middle of the screen was
+              if (!overview) {
+                lookAt.current = {
+                  x: (scrolled.current.x + width / 2) / k,
+                  y: (scrolled.current.y + viewportH / 2) / k,
+                };
+              }
+              setOverview(!overview);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={overview ? 'Back in close' : 'See the whole land'}
+            hitSlop={8}
+            style={[styles.locate, styles.overview]}
+          >
+            {overview ? (
+              <ZoomIn size={22} color={theme.color.textOnDark} strokeWidth={2.25} />
+            ) : (
+              <MapIcon size={22} color={theme.color.textOnDark} strokeWidth={2.25} />
+            )}
+          </Pressable>
+        )}
+        {!heroesInView && !walking && !overview && NODE_POS[focusId] && (
           <Pressable
             onPress={() => centreOn(NODE_POS[focusId], true)}
             accessibilityRole="button"
@@ -394,6 +453,7 @@ function MapNode({
   preset,
   scene,
   state,
+  small,
   unlockHint,
   onPress,
 }: {
@@ -403,6 +463,8 @@ function MapNode({
   preset: (typeof RULE_PRESETS)[string];
   scene: (typeof MAP_SCENES)[string];
   state: NodeState;
+  /** In the overview: a smaller marker and no caption. */
+  small: boolean;
   unlockHint: string | null;
   onPress: () => void;
 }) {
@@ -418,7 +480,7 @@ function MapNode({
     const done = setTimeout(() => setHinting(false), 3000);
     return () => clearTimeout(done);
   }, [hinting]);
-  const press = locked ? () => setHinting(true) : onPress;
+  const press = locked && !small ? () => setHinting(true) : onPress;
   const caption = locked ? (hinting ? unlockHint ?? 'Locked' : null) : full ? scene.tagline : null;
 
   useEffect(() => {
@@ -453,7 +515,7 @@ function MapNode({
         <Animated.View
           style={[
             styles.marker,
-            { transform: [{ scale: state === 'current' ? pulse : 1 }] },
+            { transform: [{ scale: state === 'current' ? pulse : 1 }, { scale: small ? 0.6 : 1 }] },
             locked ? styles.markerLocked : { backgroundColor: scene.color },
             state === 'completed' && styles.markerDone,
             state === 'current' && styles.markerCurrent,
@@ -467,12 +529,13 @@ function MapNode({
             <View style={styles.markerBlank} />
           )}
         </Animated.View>
-        {state === 'completed' && (
+        {state === 'completed' && !small && (
           <View style={styles.doneBadge}>
             <Star size={11} color="#3a2c00" fill="#3a2c00" strokeWidth={2} />
           </View>
         )}
       </Pressable>
+      {!small && (
       <View
         pointerEvents="box-none"
         style={[styles.labelSlot, { left: labelLeft, top: y + MARKER / 2 + 8 }]}
@@ -496,6 +559,7 @@ function MapNode({
           ) : null}
         </Pressable>
       </View>
+      )}
     </>
   );
 }
@@ -538,6 +602,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(24,24,40,0.92)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  overview: {
+    right: undefined,
+    left: 14,
   },
   marker: {
     width: MARKER,

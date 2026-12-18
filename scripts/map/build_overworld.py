@@ -233,7 +233,7 @@ class Canvas:
 # ─── Things that move ────────────────────────────────────────────────────────
 # The painting is still; the app animates small things over it (smoke,
 # flames, wisps, glints on water). Painters note where those are as they go.
-LIFE: dict[str, list] = {'smoke': [], 'fires': [], 'wisps': [], 'bubbles': [], 'sails': []}
+LIFE: dict[str, list] = {'smoke': [], 'fires': [], 'wisps': [], 'bubbles': [], 'sails': [], 'banners': []}
 
 
 def alive(cv: Canvas, kind: str, x: int, y: int, *more) -> None:
@@ -832,6 +832,7 @@ def banner(cv: Canvas, x: int, y: int, ramp, mark=None) -> None:
             if i == w - 1 or (j == 11):
                 col = ramp[0]
             cv.set(x + 1 + i + (6 - w) // 2, y - 19 + j, col)
+    alive(cv, 'banners', x + 1, y - 19)
     if mark:
         for i in range(4):   # an X, Justin's mark from his banners
             cv.set(x + 2 + i, y - 16 + i, mark)
@@ -2010,6 +2011,8 @@ def life(cv: Canvas, horizon: int, pool: tuple[int, int], river: list[tuple[floa
         # the windmill's hub; assets/map/sails.png turns about it
         'sails': LIFE['sails'],
         'sailsSize': 31 * SCALE,
+        # top-left of each banner's cloth (6 wide, 10 down before its point)
+        'banners': LIFE['banners'],
         'glints': pick(cv, rng, watery, 48, 9),
         'embers': pick(cv, rng, molten, 18, 7, (390, 370, MW, 620)),
         'stars': pick(cv, rng, star, 30, 6, (0, 0, MW, horizon)),
