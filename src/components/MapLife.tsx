@@ -10,7 +10,7 @@
  * thing a little out of step with the next.
  */
 import { memo, useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import OVERWORLD from '../campaign/overworld.json';
 
 const LIFE = OVERWORLD.life;
@@ -67,13 +67,17 @@ function MapLife({ k, running }: { k: number; running: boolean }) {
     if (!running) return;
     const loops = (Object.keys(CLOCKS) as Clock[]).map((name) => {
       clocks[name].setValue(0);
+      // Looped as a sequence of one: a bare timing that asks for the native
+      // driver plays once and stops where there isn't one (the web build).
       return Animated.loop(
-        Animated.timing(clocks[name], {
-          toValue: 1,
-          duration: CLOCKS[name],
-          easing: Easing.linear,
-          useNativeDriver: true,
-        }),
+        Animated.sequence([
+          Animated.timing(clocks[name], {
+            toValue: 1,
+            duration: CLOCKS[name],
+            easing: Easing.linear,
+            useNativeDriver: Platform.OS !== 'web',
+          }),
+        ]),
       );
     });
     loops.forEach((loop) => loop.start());
