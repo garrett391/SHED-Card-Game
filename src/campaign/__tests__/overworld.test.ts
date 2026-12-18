@@ -29,8 +29,8 @@ test('every node after the first has a road to walk from the one before', () => 
 
 // src/components/MapLife.tsx animates these over the painting.
 test('the map says where its moving things are, all inside the painting', () => {
-  const { smoke, fires, wisps, glints, embers, stars, flow } = OVERWORLD.life;
-  for (const points of [smoke, fires, wisps, glints, embers, stars, ...flow]) {
+  const { smoke, fires, wisps, glints, embers, stars, flow, bubbles, sails } = OVERWORLD.life;
+  for (const points of [smoke, fires, wisps, glints, embers, stars, bubbles, sails, ...flow]) {
     expect(points.length).toBeGreaterThan(0);
     for (const [x, y] of points) {
       expect(x).toBeGreaterThanOrEqual(0);

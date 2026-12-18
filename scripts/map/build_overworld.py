@@ -7,6 +7,7 @@ Writes:
     assets/map/overworld.png     the painted map (pixel art, pre-scaled by SCALE)
     assets/map/heroes.png        the three disciples as one small sprite
     assets/map/icons/<id>.png    each table's marker icon
+    assets/map/sails.png         the windmill's sails, which the app turns
     assets/story/ending-*.png    two crops of the tower on its peak, used by
                                  the campaign's ending cutscene
     src/campaign/overworld.json  map size, hero sprite size, each node's
@@ -232,7 +233,7 @@ class Canvas:
 # ─── Things that move ────────────────────────────────────────────────────────
 # The painting is still; the app animates small things over it (smoke,
 # flames, wisps, glints on water). Painters note where those are as they go.
-LIFE: dict[str, list] = {'smoke': [], 'fires': [], 'wisps': []}
+LIFE: dict[str, list] = {'smoke': [], 'fires': [], 'wisps': [], 'bubbles': [], 'sails': []}
 
 
 def alive(cv: Canvas, kind: str, x: int, y: int, *more) -> None:
@@ -1428,6 +1429,7 @@ def paint_volcano(cv: Canvas, rng: random.Random) -> None:
     for ox, oy, r in [(0, -4, 5), (5, -11, 6.5), (1, -20, 8), (9, -30, 9.5), (4, -42, 11)]:   # smoke
         cv.blob([(cx + ox, top + oy, r)], R['ash'], outline=None)
     alive(cv, 'smoke', cx, top + 2, 3)
+    alive(cv, 'bubbles', cx, top + 8, 4)
 
 
 # ─── Greg's machinery: the keep draws its power from the volcano ─────────────
@@ -1683,6 +1685,7 @@ def lava_pool(cv: Canvas, x: int, y: int, r: float) -> None:
                 cv.set(xx, yy, shade(R['lava'], 1 - d + 0.25 * noise(xx, yy, 2, 5)))
             elif d <= 1.25:
                 cv.set(xx, yy, R['ash'][0])
+    alive(cv, 'bubbles', x, y, int(r))
 
 
 def crystal(cv: Canvas, x: int, y: int, s: int = 1) -> None:
@@ -1732,12 +1735,24 @@ def windmill(cv: Canvas, x: int, y: int) -> None:
     for j in range(6):
         for xx in range(x - 5 + j // 2, x + 6 - j // 2):
             cv.set(xx, y - 27 + j, R['roof'][3] if xx < x else R['roof'][1])
+    cv.set(x, y - 20, INK)
+    alive(cv, 'sails', x, y - 20)        # the app draws the sails (build_sails), and turns them
+
+
+def build_sails() -> Image.Image:
+    """The windmill's four sails on their own, hub in the middle, for the
+    app to turn."""
+    c = 15
+    img = Image.new('RGBA', (2 * c + 1, 2 * c + 1), (0, 0, 0, 0))
     for dx, dy in ((1, -1), (-1, 1), (1, 1), (-1, -1)):
         for k in range(2, 15):
-            cv.set(x + dx * k, y - 20 + dy * k, R['wood'][0])
-            if k > 4:
-                cv.set(x + dx * k + (1 if dx * dy < 0 else 0), y - 20 + dy * k + (0 if dx * dy < 0 else 1), R['wall'][3])
-    cv.set(x, y - 20, INK)
+            if k > 4:               # sailcloth along one side of each arm
+                img.putpixel((c + dx * k + (1 if dx * dy < 0 else 0), c + dy * k + (0 if dx * dy < 0 else 1)),
+                             R['wall'][3] + (255,))
+        for k in range(1, 15):
+            img.putpixel((c + dx * k, c + dy * k), R['wood'][0] + (255,))
+    img.putpixel((c, c), INK + (255,))
+    return img.resize((img.width * SCALE, img.height * SCALE), Image.NEAREST)
 
 
 def standing_stones(cv: Canvas, x: int, y: int) -> None:
@@ -1990,6 +2005,11 @@ def life(cv: Canvas, horizon: int, pool: tuple[int, int], river: list[tuple[floa
         'smoke': LIFE['smoke'],
         'fires': LIFE['fires'],
         'wisps': LIFE['wisps'],
+        # [x, y, radius]: pools of lava, and the crater
+        'bubbles': LIFE['bubbles'],
+        # the windmill's hub; assets/map/sails.png turns about it
+        'sails': LIFE['sails'],
+        'sailsSize': 31 * SCALE,
         'glints': pick(cv, rng, watery, 48, 9),
         'embers': pick(cv, rng, molten, 18, 7, (390, 370, MW, 620)),
         'stars': pick(cv, rng, star, 30, 6, (0, 0, MW, horizon)),
@@ -2157,6 +2177,7 @@ def build() -> None:
     heroes, hw, hh = build_heroes()
     heroes.save(out_dir / 'heroes.png', optimize=True)
     build_icons(out_dir / 'icons')
+    build_sails().save(out_dir / 'sails.png', optimize=True)
 
     # Ending cutscene art (src/campaign/story.ts, ENDING_ID): the tower on
     # its peak above the cloud, and the tower up close.

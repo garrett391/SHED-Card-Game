@@ -225,8 +225,10 @@ worlds" for the unused splashes; Chris hidden in the background.
 The painting is still, but small things move over it: smoke from the
 village chimneys and the volcano, the campfire and torches, the wisps in
 Jake's wood, ripples running down the river, glints on the river and
-lake, the waterfall, embers in the lava and stars that blink. The chimney
-smoke is not in the painting at all: the app draws it, so it can rise. The map script notes where each is (`life` in
+lake, the waterfall, embers in the lava, bubbles that swell and burst in
+the lava pools and the crater, the windmill's sails turning, and stars
+that blink. The chimney smoke and the sails (`assets/map/sails.png`) are
+not in the painting at all: the app draws them, so they can move. The map script notes where each is (`life` in
 overworld.json) and `src/components/MapLife.tsx` animates a few pixels
 over them. Held still when the device asks for reduced motion.
 

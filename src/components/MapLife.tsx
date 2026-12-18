@@ -1,8 +1,9 @@
 /**
  * The small things that move on the campaign map: chimney and volcano
  * smoke, flames, wisps in Jake's wood, the river's current, glints on the
- * water, the waterfall, embers in the lava and stars that blink. The
- * chimney smoke is drawn here, not in the painting.
+ * water, the waterfall, embers and bubbles in the lava, the windmill's
+ * sails and stars that blink. The chimney smoke and the sails are drawn
+ * here, not in the painting.
  *
  * The map itself is one still painting. Where these things are comes from
  * scripts/map/build_overworld.py (`life` in src/campaign/overworld.json);
@@ -12,6 +13,8 @@
  */
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+
+const SAILS_IMAGE = require('../../assets/map/sails.png');
 import OVERWORLD from '../campaign/overworld.json';
 
 const LIFE = OVERWORLD.life;
@@ -19,7 +22,7 @@ const LIFE = OVERWORLD.life;
 const PX = LIFE.pixel;
 
 /** How long each clock takes to go round, in ms. */
-const CLOCKS = { flame: 520, fall: 900, glint: 2300, flow: 2100, star: 3700, smoke: 4200, wisp: 5300 };
+const CLOCKS = { flame: 520, bubble: 1900, mill: 9000, fall: 900, glint: 2300, flow: 2100, star: 3700, smoke: 4200, wisp: 5300 };
 type Clock = keyof typeof CLOCKS;
 
 /**
@@ -162,6 +165,31 @@ function MapLife({ k, running }: { k: number; running: boolean }) {
       });
     });
 
+    // The lava bubbles: a bubble swells in each pool, bursts with a flash,
+    // and another starts somewhere else in it.
+    LIFE.bubbles.forEach(([x, y, r], i) => {
+      [[-0.5, -0.2], [0.45, 0.25], [0, -0.35]].slice(0, r > 4 ? 3 : 2).forEach(([ox, oy], b) => {
+        const offset = (scatter(i, b) + b * 0.37) % 1;
+        const bx = x + Math.round(ox * r * 1.2) * PX;
+        const by = y + Math.round(oy * r) * PX;
+        dot(`bubble${i}-${b}`, bx - PX, by - PX, 2, '#fff4b4', {
+          borderRadius: px,
+          // a dark rim, so it shows against the glow of the pool
+          borderWidth: px / 2,
+          borderColor: '#cc3c16',
+          opacity: phased(clocks.bubble, offset, (t) => (t < 0.6 ? 1 : 0)),
+          transform: [{ scale: phased(clocks.bubble, offset, (t) => (t < 0.6 ? 0.3 + t * 1.6 : 0.3)) }],
+        });
+        dot(`burst${i}-${b}`, bx - 2 * PX, by - 2 * PX, 4, 'transparent', {
+          borderRadius: 2 * px,
+          borderWidth: px / 2,
+          borderColor: '#cc3c16',
+          opacity: phased(clocks.bubble, offset, bump(0.58, 0.82, 0.85), 12),
+          transform: [{ scale: phased(clocks.bubble, offset, (t) => 0.5 + Math.max(0, t - 0.58) * 2.5, 12) }],
+        });
+      });
+    });
+
     // The river runs: ripples ride the current a little way, then fade.
     LIFE.flow.forEach((run, i) => {
       const offset = scatter(i, i % 4);
@@ -260,9 +288,30 @@ function MapLife({ k, running }: { k: number; running: boolean }) {
     [k, px, clocks, fall.height],
   );
 
+  // The windmill's sails, turning about the hub.
+  const sails = LIFE.sailsSize * k;
+  const turn = useMemo(
+    () => clocks.mill.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }),
+    [clocks],
+  );
+
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {things}
+      {LIFE.sails.map(([x, y], i) => (
+        <Animated.Image
+          key={i}
+          source={SAILS_IMAGE}
+          style={{
+            position: 'absolute',
+            left: (x + PX / 2) * k - sails / 2,
+            top: (y + PX / 2) * k - sails / 2,
+            width: sails,
+            height: sails,
+            transform: [{ rotate: turn }],
+          }}
+        />
+      ))}
       <View
         style={{
           position: 'absolute',
