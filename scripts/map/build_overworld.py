@@ -6,6 +6,7 @@ Build the campaign overworld: a 16-bit fairytale land you pan across.
 Writes:
     assets/map/overworld.png     the painted map (pixel art, pre-scaled by SCALE)
     assets/map/heroes.png        the three disciples as one small sprite
+    assets/map/icons/<id>.png    each table's marker icon
     assets/story/ending-*.png    two crops of the tower on its peak, used by
                                  the campaign's ending cutscene
     src/campaign/overworld.json  map size, hero sprite size, each node's
@@ -1876,6 +1877,55 @@ def build_heroes() -> tuple[Image.Image, int, int]:
     return img.resize((img.width * SCALE, img.height * SCALE), Image.NEAREST), img.width * SCALE, img.height * SCALE
 
 
+# ─── Node icons ──────────────────────────────────────────────────────────────
+# What each table's marker shows once it's unlocked: a 12x12 sprite, drawn
+# on the marker's own colour (src/campaign/mapMeta.ts).
+ICON_KEY = {
+    'k': INK, 'w': R['wall'][3], 'd': R['wall'][1], 'r': R['jred'][2], 'R': R['jred'][1],
+    'y': R['gold'][3], 'g': R['gold'][2], 'G': R['gold'][1], 'o': R['lava'][2],
+    'p': R['purple'][3], 'P': R['purple'][2], 'b': R['wood'][3], 'B': R['wood'][2],
+    'n': R['night'][1], 's': R['rock'][4],
+}
+ICONS = {
+    'jake-classic': [      # a playing card
+        '..kkkkkkkk..', '.kwwwwwwwwk.', '.kwrwwwwwwk.', '.kwwwwwwwwk.', '.kwwrwwrwwk.', '.kwrrrrrrwk.',
+        '.kwrrrrrrwk.', '.kwwrrrrwwk.', '.kwwwrrwwwk.', '.kwwwwwwrwk.', '.kwwwwwwwwk.', '..kkkkkkkk..'],
+    'the-spreading': [     # the moon over the road
+        '....kkkkk...', '..kkyyyykk..', '.kyyyykk....', '.kyyyk......', 'kyyyyk......', 'kyyyyk......',
+        'kyyyyk......', 'kyyyyyk...kk', '.kyyyyykkkyk', '.kyyyyyyyyk.', '..kkyyyyykk.', '....kkkkk...'],
+    'justins-schism': [    # the chapel
+        '.....kk.....', '....kggk....', '.....kk.....', '....kppk....', '...kppPPk...', '..kpppPPPk..',
+        '.kkkkkkkkkk.', '.kwwwwwwwdk.', '.kwwwkkwwdk.', '.kwwkBBkwdk.', '.kwwkBBkwdk.', '.kkkkkkkkkk.'],
+    'super-tens': [        # the burn
+        '.....kk.....', '....krk.....', '....krrk....', '...krrrk.k..', '..krrorrkrk.', '..kroorrrrk.',
+        '.kroooorrrk.', '.kroyyoorrk.', '.kroyyyyork.', '.kkoyyyyokk.', '..kkoyyokk..', '...kkkkkk...'],
+    'the-pass': [          # a bandit's hat
+        '............', '....kkkk....', '...kbbbBk...', '..kbbbbBBk..', '..kbbbbBBk..', '..krrrrRRk..',
+        'kkkbbbbBBkkk', 'kbbbbbbbBBBk', '.kkbbbbBBkk.', '...kkkkkk...', '............', '............'],
+    'chaos-shed': [        # the big top
+        '.....kk.....', '....kyyk....', '....kyyk....', '...krwwrk...', '..krrwwrrk..', '.krrwwwwrrk.',
+        'kkkkkkkkkkkk', '.krwrwwrwrk.', '.krwrnnrwrk.', '.krwrnnrwrk.', '.krwrnnrwrk.', '.kkkkkkkkkk.'],
+    'second-schism': [     # a candle in the dark
+        '.....kk.....', '....kook....', '....kyyk....', '....kyyk....', '.....kk.....', '....kkkk....',
+        '...kwwwdk...', '...kwwwdk...', '...kwwwdk...', '...kwwwdk...', '..kkkkkkkk..', '..kgggGGGk..'],
+    'the-council': [       # the scales
+        '.....kk.....', '....kggk....', 'kkkkkggkkkkk', 'kggggggggGGk', 'kkkkkggkkkkk', '.k.kkggkk.k.',
+        '.k.kkggkk.k.', 'kkkkkggkkkkk', 'kgGGkggkgGGk', '.kkkkggkkkk.', '..kkgggGkk..', '..kkkkkkkk..'],
+}
+
+
+def build_icons(out_dir: Path) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for pid, rows in ICONS.items():
+        assert len(rows) == 12 and all(len(r) == 12 for r in rows), pid
+        img = Image.new('RGBA', (12, 12), (0, 0, 0, 0))
+        for j, row in enumerate(rows):
+            for i, ch in enumerate(row):
+                if ch != '.':
+                    img.putpixel((i, j), ICON_KEY[ch] + (255,))
+        img.resize((12 * SCALE, 12 * SCALE), Image.NEAREST).save(out_dir / f'{pid}.png', optimize=True)
+
+
 # ─── Build ───────────────────────────────────────────────────────────────────
 
 # Ground each region painter may scatter its own props over (outside its
@@ -2092,6 +2142,7 @@ def build() -> None:
     cv.img.resize((MW * SCALE, MH * SCALE), Image.NEAREST).save(out_dir / 'overworld.png', optimize=True)
     heroes, hw, hh = build_heroes()
     heroes.save(out_dir / 'heroes.png', optimize=True)
+    build_icons(out_dir / 'icons')
 
     # Ending cutscene art (src/campaign/story.ts, ENDING_ID): the tower on
     # its peak above the cloud, and the tower up close.

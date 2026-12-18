@@ -229,15 +229,25 @@ lava and stars that blink. The map script notes where each is (`life` in
 overworld.json) and `src/components/MapLife.tsx` animates a few pixels
 over them. Off when the device asks for reduced motion.
 
+Each table's marker carries a small pixel icon on its own colour (a
+playing card, the moon, the chapel, a flame, a bandit's hat, the big top,
+a candle, the scales), drawn by the map script (`ICONS`) and named in
+`src/campaign/mapMeta.ts`. A beaten table keeps its icon and gains a gold
+rim and star. Only the table the heroes stand at shows its tagline; the
+others show just a name, so the painting isn't covered. Tapping a locked
+table says what unlocks it.
+
 How it's built: `scripts/map/build_overworld.py` paints the land as pixel
-art and writes `assets/map/overworld.png`, `assets/map/heroes.png` and the
+art and writes `assets/map/overworld.png`, `assets/map/heroes.png`, the
+marker icons in `assets/map/icons/` and the
 node positions and the road between them (`walks`) in
 `src/campaign/overworld.json`. app/campaign.tsx draws the
 image larger than the screen, pans it both ways and lays live node markers
 over it. Each table's landmark is drawn by its own region painter in a
 small tile, which the script sets down wherever the land wants it. To add
 a node, write a painter for it, add it to `REGIONS` in ladder order, give
-it a place in `NODES`, `TILES`, `RESERVED` and `SCATTER_ON`, add it to
+it a place in `NODES`, `TILES`, `RESERVED` and `SCATTER_ON`, draw its
+marker in `ICONS` (and name it in mapMeta.ts), add it to
 `ROAD` (and its stretch to `ROUTE`, the way the heroes walk) and re-run the
 script (a test fails if the map and `PRESET_ORDER`
 disagree).

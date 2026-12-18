@@ -6,15 +6,16 @@
  * scripts/map/build_overworld.py, which also writes each node's position to
  * src/campaign/overworld.json. This screen draws the image larger than
  * the screen and lays live node markers over it. Node states:
- *   - completed: gold marker with a star
- *   - current:   pulsing marker, the three heroes standing on it
+ *   - completed: its icon, gold-rimmed, with a star badge
+ *   - current:   pulsing marker, the three heroes standing on it, and the
+ *                only one with its tagline showing (the rest show a name)
  *
  * When a table has just been won, the heroes walk the road from it to the
  * next one and the map pans with them. Once you pan them off screen, a
  * button brings you back to them. Small things move on the painting
  * (smoke, flames, water): see src/components/MapLife.tsx.
  *   - available: unlocked but off the frontier (gap-y progress data)
- *   - locked:    dark marker, 🔒, tagline replaced by an unlock hint
+ *   - locked:    dark marker with a lock; tap it for what unlocks it
  *
  * Tapping an unlocked node plays its cutscene every time (Skip is always
  * on screen), then goes to setup with that node's preset. Completed nodes stay playable.
@@ -330,7 +331,9 @@ export default function CampaignScreen() {
                     accessibilityElementsHidden
                     style={[
                       styles.label,
+                      styles.labelFull,
                       {
+                        position: 'absolute',
                         left: Math.max(6, Math.min(TOWER.x * k - LABEL_W / 2, mapW - LABEL_W - 6)),
                         top: (TOWER.y + TOWER.height / 2) * k + 6,
                       },
@@ -405,6 +408,18 @@ function MapNode({
 }) {
   const locked = state === 'locked';
   const pulse = useRef(new Animated.Value(1)).current;
+  // Only where the heroes stand gets the full caption; the rest show their
+  // name, so the painting stays in view. Tapping a locked node says what
+  // unlocks it, for a moment.
+  const full = state === 'current';
+  const [hinting, setHinting] = useState(false);
+  useEffect(() => {
+    if (!hinting) return;
+    const done = setTimeout(() => setHinting(false), 3000);
+    return () => clearTimeout(done);
+  }, [hinting]);
+  const press = locked ? () => setHinting(true) : onPress;
+  const caption = locked ? (hinting ? unlockHint ?? 'Locked' : null) : full ? scene.tagline : null;
 
   useEffect(() => {
     if (state !== 'current') return;
@@ -424,8 +439,7 @@ function MapNode({
   return (
     <>
       <Pressable
-        onPress={locked ? undefined : onPress}
-        disabled={locked}
+        onPress={press}
         accessibilityRole="button"
         accessibilityState={{ disabled: locked }}
         accessibilityLabel={
@@ -440,40 +454,48 @@ function MapNode({
           style={[
             styles.marker,
             { transform: [{ scale: state === 'current' ? pulse : 1 }] },
-            locked
-              ? styles.markerLocked
-              : state === 'completed'
-              ? styles.markerDone
-              : { backgroundColor: scene.color },
+            locked ? styles.markerLocked : { backgroundColor: scene.color },
+            state === 'completed' && styles.markerDone,
             state === 'current' && styles.markerCurrent,
           ]}
         >
           {locked ? (
             <Lock size={18} color={theme.color.textOnDark} strokeWidth={2.5} />
-          ) : state === 'completed' ? (
-            <Star size={20} color="#3a2c00" fill="#3a2c00" strokeWidth={2} />
+          ) : scene.icon ? (
+            <Image source={scene.icon} style={styles.markerIcon} />
           ) : (
-            <Text style={styles.markerText}>{scene.emoji}</Text>
+            <View style={styles.markerBlank} />
           )}
         </Animated.View>
+        {state === 'completed' && (
+          <View style={styles.doneBadge}>
+            <Star size={11} color="#3a2c00" fill="#3a2c00" strokeWidth={2} />
+          </View>
+        )}
       </Pressable>
-      <Pressable
-        onPress={locked ? undefined : onPress}
-        disabled={locked}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={[
-          styles.label,
-          { left: labelLeft, top: y + MARKER / 2 + 8 },
-        ]}
+      <View
+        pointerEvents="box-none"
+        style={[styles.labelSlot, { left: labelLeft, top: y + MARKER / 2 + 8 }]}
       >
-        <Text style={[styles.labelName, locked && styles.labelNameLocked]} numberOfLines={2}>
-          {preset.name}
-        </Text>
-        <Text style={styles.labelTagline} numberOfLines={2}>
-          {locked ? unlockHint ?? 'Locked' : scene.tagline}
-        </Text>
-      </Pressable>
+        <Pressable
+          onPress={press}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.label, full && styles.labelFull]}
+        >
+          <Text
+            style={[styles.labelName, !full && styles.labelNameSmall, locked && styles.labelNameLocked]}
+            numberOfLines={2}
+          >
+            {preset.name}
+          </Text>
+          {caption ? (
+            <Text style={styles.labelTagline} numberOfLines={2}>
+              {caption}
+            </Text>
+          ) : null}
+        </Pressable>
+      </View>
     </>
   );
 }
@@ -527,7 +549,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   markerDone: {
+    borderColor: '#f8c830',
+  },
+  markerIcon: {
+    width: 28,
+    height: 28,
+  },
+  markerBlank: {
+    width: 14,
+    height: 20,
+    borderRadius: 2,
+    backgroundColor: '#3a2c00',
+  },
+  doneBadge: {
+    position: 'absolute',
+    right: -7,
+    top: -7,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#181820',
     backgroundColor: '#f8c830',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   markerLocked: {
     backgroundColor: '#3a3a48',
@@ -536,15 +581,18 @@ const styles = StyleSheet.create({
   markerCurrent: {
     borderColor: '#f8f8f8',
   },
-  markerText: {
-    fontSize: 18,
-    color: '#3a2c00',
-    fontWeight: '800',
-  },
-  label: {
+  labelSlot: {
     position: 'absolute',
     width: LABEL_W,
+    alignItems: 'center',
+  },
+  labelFull: {
+    width: LABEL_W,
     paddingVertical: 7,
+  },
+  label: {
+    maxWidth: LABEL_W,
+    paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 6,
     borderWidth: 2,
@@ -558,6 +606,10 @@ const styles = StyleSheet.create({
     fontFamily: theme.font.western,
     fontSize: 16,
     lineHeight: 21,
+  },
+  labelNameSmall: {
+    fontSize: 14,
+    lineHeight: 18,
   },
   labelNameLocked: {
     color: '#a8a8b8',
