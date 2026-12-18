@@ -61,6 +61,27 @@ export const MAP_SCENES: Record<string, MapScene> = {
     color: '#5b6fa8',
     tagline: 'Every schism, one table.',
   },
+  // ── The other worlds (SIDE_TABLES in presets.ts): secret, off the ladder ──
+  'back-room': {
+    icon: require('../../assets/map/icons/back-room.png'),
+    color: '#6d7a8c',
+    tagline: 'It is always raining, and the 2s are missing.',
+  },
+  'neon-deep': {
+    icon: require('../../assets/map/icons/neon-deep.png'),
+    color: '#1fb8c4',
+    tagline: 'Under the mine, a city that never slows down.',
+  },
+  'drowned-table': {
+    icon: require('../../assets/map/icons/drowned-table.png'),
+    color: '#2f8fbf',
+    tagline: 'Behind the falls, the tide deals.',
+  },
+  'the-visitors': {
+    icon: require('../../assets/map/icons/the-visitors.png'),
+    color: '#7bd14a',
+    tagline: 'They came a long way and got the rules wrong.',
+  },
 };
 
 /** Fallback for presets without an entry (future-proofing). */

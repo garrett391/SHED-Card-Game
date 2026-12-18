@@ -6,7 +6,7 @@ import { Check } from 'lucide-react-native';
 import { Button } from '../src/components/Button';
 import { PlayingCard } from '../src/components/PlayingCard';
 import { Card } from '../src/engine/types';
-import { RULE_PRESETS, PRESET_ORDER, getPreset } from '../src/campaign/presets';
+import { RULE_PRESETS, PRESET_ORDER, SIDE_ORDER, getPreset } from '../src/campaign/presets';
 import { variantDiff } from '../src/campaign/ruleSummary';
 import { isUnlocked, useCampaignStore } from '../src/store/campaignStore';
 
@@ -26,10 +26,14 @@ const FOUR_OF_A_KIND: Card[] = [
  * still ahead of you keeps its twist for when you get there.
  */
 function rulesetsFor(completed: Record<string, true>): string[] {
-  return PRESET_ORDER.filter(
-    (id, i) =>
-      i === 0 || (isUnlocked(completed, id) && variantDiff(RULE_PRESETS[id]).length > 0),
-  );
+  return [
+    ...PRESET_ORDER.filter(
+      (id, i) =>
+        i === 0 || (isUnlocked(completed, id) && variantDiff(RULE_PRESETS[id]).length > 0),
+    ),
+    // the other worlds, once found and beaten
+    ...SIDE_ORDER.filter((id) => completed[id]),
+  ];
 }
 
 const FACE_UP: Card[] = [

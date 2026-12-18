@@ -29,6 +29,56 @@ export const ENDING_ID = 'ending';
 /** Keyed by preset id (plays whenever that node is entered from the map),
  *  plus ENDING_ID. */
 export const CINEMATICS: Record<string, Cinematic> = {
+  // ── The other worlds: one beat each, then the table ─────────────────────
+  'back-room': [
+    {
+      image: null,
+      caption:
+        'There is a door under the windmill.\nNobody in the village remembers a door under the windmill.',
+    },
+    {
+      image: require('../../assets/images/noir/splash-noir.png'),
+      caption:
+        'Behind it: rain on a window, smoke, a deck with every 2 missing.\n"Sit down," says the Inspector. "You are all suspects."',
+    },
+  ],
+  'neon-deep': [
+    {
+      image: null,
+      caption:
+        "The mine goes deeper than Greg ever dug.\nPast the last lantern, something down there is glowing.",
+    },
+    {
+      image: require('../../assets/images/other/splash-cyber-punk.png'),
+      caption:
+        'A city of light under the mountain, and a table that never stops.\n"You are slow," says Miss Voltage. "Sit. Play. Faster."',
+    },
+  ],
+  'drowned-table': [
+    {
+      image: null,
+      caption:
+        'Behind the waterfall the path keeps going. Down, and down,\nuntil the roar of the falls is somewhere overhead.',
+    },
+    {
+      image: require('../../assets/images/other/splash-atlantis.png'),
+      caption:
+        'A table on the sea floor, and a queen who has been waiting.\n"The tide turns on the 9," she says. "Mind it."',
+    },
+  ],
+  'the-visitors': [
+    {
+      image: null,
+      caption:
+        'Something landed in the marsh ruin last night.\nIt is humming. There is a table set outside it.',
+    },
+    {
+      image: require('../../assets/images/space/spash-space.png'),
+      caption:
+        '"We received your rules by radio," says the tall one.\n"The 2 burns. The 10 resets. Take us to your dealer."',
+    },
+  ],
+
   // ── The origin — plays before your very first game ─────────────────────
   'jake-classic': [
     {

@@ -17,6 +17,10 @@
  *   - available: unlocked but off the frontier (gap-y progress data)
  *   - locked:    dark marker with a lock; tap it for what unlocks it
  *
+ * Off the ladder are the other worlds: secret tables where the side paths
+ * end (SIDE_TABLES in presets.ts). Each appears as a "?" once the table
+ * its path leaves from is beaten, and shows what it is once it's beaten.
+ *
  * Tapping an unlocked node plays its cutscene every time (Skip is always
  * on screen), then goes to setup with that node's preset. Completed nodes stay playable.
  *
@@ -42,7 +46,7 @@ import {
 import { theme } from '../src/components/theme';
 import MapLife from '../src/components/MapLife';
 import { ChevronRight, LocateFixed, Lock, Map as MapIcon, Star, Trophy, ZoomIn } from 'lucide-react-native';
-import { RULE_PRESETS, PRESET_ORDER } from '../src/campaign/presets';
+import { RULE_PRESETS, PRESET_ORDER, SIDE_ORDER } from '../src/campaign/presets';
 import { MAP_SCENES, DEFAULT_SCENE } from '../src/campaign/mapMeta';
 import { isUnlocked, useCampaignStore } from '../src/store/campaignStore';
 import { CINEMATICS, ENDING_ID } from '../src/campaign/story';
@@ -62,6 +66,8 @@ const LABEL_W = 184;
 type NodeState = 'completed' | 'current' | 'available' | 'locked';
 type NodePos = { x: number; y: number };
 const NODE_POS = OVERWORLD.nodes as Record<string, NodePos>;
+/** The other worlds' tables, at the ends of the side paths. */
+const SIDE_POS = OVERWORLD.sides as Record<string, NodePos>;
 const TOWER = OVERWORLD.tower;
 /** The road to each node from the one before it, in map units. */
 const WALKS = OVERWORLD.walks as Record<string, number[][]>;
@@ -244,6 +250,21 @@ export default function CampaignScreen() {
     checkHeroes();
   };
 
+  /** A node was tapped: go in close on it from the overview, else play it. */
+  const enter = (id: string, pos: NodePos) => {
+    if (overview) {
+      lookAt.current = pos;
+      setOverview(false);
+      return;
+    }
+    // Every visit plays the node's cutscene (Skip is on screen), which
+    // continues to setup itself.
+    router.push({
+      pathname: CINEMATICS[id] ? '/cinematic' : '/setup',
+      params: { preset: id },
+    });
+  };
+
   const onLayout = (e: LayoutChangeEvent) => {
     setWidth(e.nativeEvent.layout.width);
     setViewportH(e.nativeEvent.layout.height);
@@ -326,20 +347,28 @@ export default function CampaignScreen() {
                     state={stateFor(id)}
                     small={overview}
                     unlockHint={prevName ? `Beat ${prevName} to unlock` : null}
-                    onPress={() => {
-                      if (overview) {
-                        // from the overview, a tap goes in close on the node
-                        lookAt.current = pos;
-                        setOverview(false);
-                        return;
-                      }
-                      // Every visit plays the node's cutscene (Skip is on
-                      // screen), which continues to setup itself.
-                      router.push({
-                        pathname: CINEMATICS[id] ? '/cinematic' : '/setup',
-                        params: { preset: id },
-                      });
-                    }}
+                    onPress={() => enter(id, pos)}
+                  />
+                );
+              })}
+              {/* The other worlds: a "?" where a side path ends, once the
+                  table that path leaves from is beaten. Off the ladder. */}
+              {SIDE_ORDER.map((id) => {
+                const pos = SIDE_POS[id];
+                if (!pos || !painted || !isUnlocked(completed, id)) return null;
+                return (
+                  <MapNode
+                    key={id}
+                    x={pos.x * k}
+                    y={pos.y * k}
+                    mapWidth={mapW}
+                    preset={RULE_PRESETS[id]}
+                    scene={MAP_SCENES[id] ?? DEFAULT_SCENE}
+                    state={completed[id] ? 'completed' : 'available'}
+                    mystery={!completed[id]}
+                    small={overview}
+                    unlockHint={null}
+                    onPress={() => enter(id, pos)}
                   />
                 );
               })}
@@ -453,6 +482,7 @@ function MapNode({
   preset,
   scene,
   state,
+  mystery = false,
   small,
   unlockHint,
   onPress,
@@ -463,6 +493,8 @@ function MapNode({
   preset: (typeof RULE_PRESETS)[string];
   scene: (typeof MAP_SCENES)[string];
   state: NodeState;
+  /** An other-world table not yet beaten: a "?" that doesn't say what it is. */
+  mystery?: boolean;
   /** In the overview: a smaller marker and no caption. */
   small: boolean;
   unlockHint: string | null;
@@ -507,6 +539,8 @@ function MapNode({
         accessibilityLabel={
           locked
             ? `${preset.name}. Locked. ${unlockHint ?? ''}`
+            : mystery
+            ? 'Something off the road. Tap to look.'
             : `${preset.name}. ${state === 'completed' ? 'Completed.' : ''} Tap to play.`
         }
         hitSlop={10}
@@ -517,12 +551,15 @@ function MapNode({
             styles.marker,
             { transform: [{ scale: state === 'current' ? pulse : 1 }, { scale: small ? 0.6 : 1 }] },
             locked ? styles.markerLocked : { backgroundColor: scene.color },
+            mystery && styles.markerMystery,
             state === 'completed' && styles.markerDone,
             state === 'current' && styles.markerCurrent,
           ]}
         >
           {locked ? (
             <Lock size={18} color={theme.color.textOnDark} strokeWidth={2.5} />
+          ) : mystery ? (
+            <Text style={styles.markerQuestion}>?</Text>
           ) : scene.icon ? (
             <Image source={scene.icon} style={styles.markerIcon} />
           ) : (
@@ -535,7 +572,7 @@ function MapNode({
           </View>
         )}
       </Pressable>
-      {!small && (
+      {!small && !mystery && (
       <View
         pointerEvents="box-none"
         style={[styles.labelSlot, { left: labelLeft, top: y + MARKER / 2 + 8 }]}
@@ -618,6 +655,16 @@ const styles = StyleSheet.create({
   },
   markerDone: {
     borderColor: '#f8c830',
+  },
+  markerMystery: {
+    backgroundColor: '#3b2a5a',
+    borderColor: '#c9a8ff',
+  },
+  markerQuestion: {
+    color: '#e9dcff',
+    fontFamily: theme.font.western,
+    fontSize: 22,
+    lineHeight: 26,
   },
   markerIcon: {
     width: 28,

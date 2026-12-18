@@ -1565,6 +1565,14 @@ SPURS = [
 # The way the heroes walk it, table to table: ROAD's stretches in order,
 # taking the lake's west shore.
 ROUTE = [0, 1, 2, 3, 4, 6, 7, 8]
+# The other worlds: secret tables where the side paths end (SIDE_TABLES in
+# src/campaign/presets.ts). Each stands beside its spur's landmark.
+SIDES = {
+    'back-room': (266, 690),        # under the windmill
+    'neon-deep': (548, 524),        # at the mine
+    'drowned-table': (400, 332),    # at the foot of the waterfall
+    'the-visitors': (28, 222),      # by the marsh ruin
+}
 BRIDGES = [((306, 637), (346, 645)), ((254, 465), (210, 451)), ((176, 387), (206, 376))]
 
 
@@ -1618,6 +1626,19 @@ def walks(road: list[list[tuple[float, float]]]) -> dict[str, list[list[int]]]:
         leg = route[at[a]:at[b]:10] + [route[at[b]]]       # a point every 6 art pixels
         out[b] = [[round(x * SCALE), round(y * SCALE)] for x, y in leg]
     return out
+
+
+def side_pad(cv: Canvas, x: int, y: int) -> None:
+    """A small stone landing where a side path ends: an other-world table."""
+    cv.shadow(x + 2, y + 3, 10, 6, 0.65)
+    cv.disc(x, y + 1, 9, R['rock'][1])
+    for yy in range(y - 9, y + 10):
+        for xx in range(x - 9, x + 10):
+            d = math.hypot(xx - x, yy - y)
+            if d <= 8:
+                cv.set(xx, yy, R['rock'][1] if d > 6.5 else shade(R['rock'][2:], 0.75 - (xx - x + yy - y) / 40))
+            elif d <= 9:
+                cv.set(xx, yy, INK)
 
 
 def paint_spur(cv: Canvas, pts: list[tuple[float, float]]) -> None:
@@ -1925,6 +1946,19 @@ ICONS = {
     'the-council': [       # the scales
         '.....kk.....', '....kggk....', 'kkkkkggkkkkk', 'kggggggggGGk', 'kkkkkggkkkkk', '.k.kkggkk.k.',
         '.k.kkggkk.k.', 'kkkkkggkkkkk', 'kgGGkggkgGGk', '.kkkkggkkkk.', '..kkgggGkk..', '..kkkkkkkk..'],
+    # the other worlds
+    'back-room': [         # a magnifying glass
+        '...kkkk.....', '..kssssk....', '.kswwwwsk...', '.kswwwwsk...', '.kswwwwsk...', '.kswwwwsk...',
+        '..kssssk....', '...kkkkBk...', '.......kBk..', '........kBk.', '.........kBk', '..........kk'],
+    'neon-deep': [         # a bolt
+        '......kkkk..', '.....kyyk...', '....kyyk....', '...kyyk.....', '..kyyykkkk..', '.kyyyyyyk...',
+        '..kkkkyyk...', '....kyyk....', '...kyyk.....', '..kyyk......', '..kyk.......', '..kk........'],
+    'drowned-table': [     # a trident
+        '.k...kk...k.', 'kgk.kggk.kgk', 'kgk.kggk.kgk', 'kgk.kggk.kgk', 'kgkkkggkkkGk', '.kgggggggGk.',
+        '..kkkggkkk..', '....kgGk....', '....kgGk....', '....kgGk....', '....kgGk....', '.....kk.....'],
+    'the-visitors': [      # a saucer and its beam
+        '............', '....kkkk....', '...kwwwwk...', '..kwwwwwwk..', '.kkkkkkkkkk.', 'kssssssssssk',
+        'krssyssyssrk', '.kkkkkkkkkk.', '...kyyyyk...', '..kyyyyyyk..', '.kyyyyyyyyk.', '.kkkkkkkkkk.'],
 }
 
 
@@ -2093,6 +2127,8 @@ def build() -> None:
         taken.near(pts, 11)
     for x, y in NODES.values():
         taken.box(x - 20, y - 20, x + 20, y + 22)
+    for x, y in SIDES.values():
+        taken.box(x - 12, y - 12, x + 12, y + 14)
     for a, b in BRIDGES:
         paint_bridge(cv, a, b)
     great = (0, 508, 96, 612)                               # the elder tree's ground
@@ -2173,6 +2209,8 @@ def build() -> None:
     alive_things = life(cv, horizon, (pool_x, pool_y), river)
     for x, y in NODES.values():
         node_pad(cv, x, y)
+    for x, y in SIDES.values():
+        side_pad(cv, x, y)
 
     out_dir = ROOT / 'assets' / 'map'
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -2208,6 +2246,8 @@ def build() -> None:
         'tower': {'x': tx * SCALE, 'y': (ty - 54) * SCALE, 'width': 34 * SCALE, 'height': 112 * SCALE},
         'order': [pid for pid, _ in REGIONS],
         'nodes': placed,
+        # The other worlds' tables, at the ends of the side paths.
+        'sides': {pid: {'x': x * SCALE, 'y': y * SCALE} for pid, (x, y) in SIDES.items()},
         # The road from the table before, keyed by the table it reaches.
         'walks': {pid: f'@{pid}@' for pid in walks(road)},
         # What moves on the map: the app animates these over the painting.

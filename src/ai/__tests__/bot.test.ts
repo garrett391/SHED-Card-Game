@@ -3,7 +3,7 @@ import { createGame, finishSwap, pickupPile, playCards, swapCards } from '../../
 import { cardWorth, DEFAULT_RULES } from '../../engine/rules';
 import { JOKER_RANK } from '../../engine/cards';
 import { BotStyle, Card, GameState, Player, PlayerConfig, Rank, Suit } from '../../engine/types';
-import { getPreset, PRESET_ORDER, RULE_PRESETS } from '../../campaign/presets';
+import { getPreset, PRESET_ORDER, RULE_PRESETS, SIDE_ORDER } from '../../campaign/presets';
 import { opponentsFor } from '../../campaign/characters';
 import { seedRandom } from '../../testing/seededRandom';
 
@@ -291,9 +291,10 @@ describe('play styles', () => {
     // A lighter search for the sharp host: this checks the moves, not the strength.
     const full = { ...SEARCH };
     Object.assign(SEARCH, { worlds: 4, minWorlds: 4 });
-    for (const id of PRESET_ORDER) {
+    for (const id of [...PRESET_ORDER, ...SIDE_ORDER]) {
       const preset = getPreset(id);
       const cast = opponentsFor(id);
+      expect(cast.length).toBeGreaterThan(0);
       let finished = 0;
       const games = 12;
       for (let n = 0; n < games; n++) {

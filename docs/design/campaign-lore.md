@@ -223,9 +223,8 @@ to the volcano, back west along the canyon floor, over the river to the
 desert, round the lake both ways, through the marsh, up onto the plateau
 and into the mountains. Four short side paths lead to places that aren't
 tables (the windmill, the mine, the foot of the waterfall, the marsh
-ruin): room for a secret or a future table. Ideas not decided: a secret
-area found by exploring or earned, perhaps holding "tables from other
-worlds" for the unused splashes; Chris hidden in the background.
+ruin). Each ends at a secret table from another world (see The Other
+Worlds). Idea not decided: Chris hidden in the background.
 
 The painting is still, but small things move over it: smoke from the
 village chimneys and the volcano, the campfire and torches, the wisps in
@@ -260,6 +259,34 @@ marker in `ICONS` (and name it in mapMeta.ts), add it to
 `ROAD` (and its stretch to `ROUTE`, the way the heroes walk) and re-run the
 script (a test fails if the map and `PRESET_ORDER`
 disagree).
+
+## The Other Worlds
+
+Four secret tables, one at the end of each side path. They are a joke, not
+canon: nobody there has heard of Jake, the schisms or the Scribe, the
+story never mentions them, and nothing on the ladder waits on them
+(Garrett, Dec 2026: "some fun random thing, like one node leads to a water
+world, another to aliens playing Shed"). They use the splash art that had
+no table.
+
+| Where | Table | Rules | Hosts | Art |
+|-------|-------|-------|-------|-----|
+| Under the windmill (after The Spreading) | The Back Room | Every 2 is missing from the deck: no resets | Inspector Malone, Vivian Vale | noir |
+| Down the mine (after Super Tens) | The Neon Deep | Three 8s in a row burn the pile; a 10 burns through a 7 | Zero, Miss Voltage | cyberpunk |
+| By the marsh ruin (after The Second Schism) | The Visitors | Scrambled by radio: the 10 resets, the 2 burns, the 7 is invisible, 8 means play lower | Zorp, Blip, Bessie the abducted cow | space |
+| Behind the waterfall (after The Council) | The Drowned Table | Every 9 reverses the direction of play | Queen Marina, Old Barnacle | Atlantis |
+
+Each shows on the map as a "?" once the table its path leaves from is
+beaten, with no name. A two-beat intro plays, then the table. Beat it and
+the "?" becomes its icon and name, the table joins free play and the
+rules screen, and its splash can be pinned as the Home scene. They don't
+count toward "tables restored" or the campaign achievements. The rules
+are all existing engine switches; none needed new engine code. The jungle
+splash is still unused.
+
+Where they live: `SIDE_TABLES` and the presets in
+`src/campaign/presets.ts`, hosts in characters.ts, intros in story.ts,
+`SIDE_SCENES` in homeScenes.ts, `SIDES` and their icons in the map script.
 
 ## Chris the Scribe — boss design notes
 
@@ -369,14 +396,13 @@ down).
 | The Second Schism | Justin's cell: one candle, burning cards, no 8s | `cell/splash-cell.png` |
 | The Council of Schisms | The round table in the ring of pillars, the empty chair | `council/splash-council.png` |
 
-The other splashes (noir, Atlantis, cyberpunk, jungle, space) belong to no
-table. Idea: bonus scenes unlocked by achievements. Card backs could later
+The noir, cyberpunk, space and Atlantis splashes belong to the other
+worlds' secret tables and unlock as Home scenes when those are beaten
+(`SIDE_SCENES`). The jungle splash belongs to no table yet. Card backs could later
 ride on the same scenes (one theme: background, accent, card back).
 
 ## Backlog
 
-- **A secret on the map.** The side paths end at places that aren't
-  tables yet. One could hide a secret area (see The Campaign Map).
 - **Chris was there all along.** When Chris the Scribe is finally
   revealed, show that he has been in the background of the whole story,
   taking notes: in the crowd at Jake's teaching, watching through a

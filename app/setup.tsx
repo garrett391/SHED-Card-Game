@@ -16,7 +16,7 @@ import { theme } from '../src/components/theme';
 import { Bot, Lock, Plus, Swords } from 'lucide-react-native';
 import { useGameStore } from '../src/store/gameStore';
 import { PlayerConfig, RuleConfig } from '../src/engine/types';
-import { RULE_PRESETS, PRESET_ORDER } from '../src/campaign/presets';
+import { RULE_PRESETS, PRESET_ORDER, SIDE_ORDER, SIDE_TABLES } from '../src/campaign/presets';
 import { isUnlocked, useCampaignStore } from '../src/store/campaignStore';
 import {
   Character,
@@ -284,7 +284,9 @@ export default function SetupScreen() {
             <View style={styles.campaignLabelRow}>
               <Swords size={13} color={theme.color.accent} strokeWidth={2.25} />
               <Text style={styles.campaignLabel}>
-                CAMPAIGN · TABLE {tableNumber} OF {PRESET_ORDER.length}
+                {SIDE_TABLES[campaignPreset]
+                  ? 'ANOTHER WORLD'
+                  : `CAMPAIGN · TABLE ${tableNumber} OF ${PRESET_ORDER.length}`}
               </Text>
             </View>
             <Text style={[styles.tableName, styles.tableNameCampaign]}>{selectedPreset.name}</Text>
@@ -395,6 +397,17 @@ export default function SetupScreen() {
                   selected={selectedMode === id}
                   locked={i > 0 && !completed[id]}
                   unlockHint={'Beat this table in the campaign to unlock'}
+                  onPress={() => pickMode(id)}
+                />
+              ))}
+              {/* The other worlds stay a secret until they're beaten. */}
+              {SIDE_ORDER.filter((id) => completed[id]).map((id) => (
+                <ModeCard
+                  key={id}
+                  preset={RULE_PRESETS[id]}
+                  selected={selectedMode === id}
+                  locked={false}
+                  unlockHint=""
                   onPress={() => pickMode(id)}
                 />
               ))}

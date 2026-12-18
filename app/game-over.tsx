@@ -7,7 +7,7 @@ import { GameLogModal } from '../src/components/GameLogModal';
 import { theme } from '../src/components/theme';
 import { useGameHydrated, useGameStore } from '../src/store/gameStore';
 import { isUnlocked, useCampaignStore } from '../src/store/campaignStore';
-import { RULE_PRESETS, PRESET_ORDER } from '../src/campaign/presets';
+import { RULE_PRESETS, PRESET_ORDER, SIDE_TABLES } from '../src/campaign/presets';
 import { CINEMATICS, ENDING_ID } from '../src/campaign/story';
 import {
   Character,
@@ -178,6 +178,8 @@ export default function GameOverScreen() {
   // final node → the ending, which returns to the map.
   const primary = !campaignPresetId
     ? { title: 'Play again', onPress: () => departTo('/setup') }
+    : humanWon && SIDE_TABLES[campaignPresetId]
+    ? { title: 'Back to the map', onPress: () => departTo('/campaign') } // another world: no ladder to march on
     : humanWon && nextNodeId
     ? { title: 'Continue campaign', onPress: continueCampaign }
     : humanWon

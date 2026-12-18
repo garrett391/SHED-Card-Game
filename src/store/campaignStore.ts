@@ -21,7 +21,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PRESET_ORDER } from '../campaign/presets';
+import { PRESET_ORDER, SIDE_TABLES } from '../campaign/presets';
 
 interface CampaignStore {
   /** Preset ids a human has won at least once. */
@@ -44,6 +44,10 @@ interface CampaignStore {
 
 /** First preset is always unlocked; others need the previous one completed. */
 export function isUnlocked(completed: Record<string, true>, presetId: string): boolean {
+  // An other-world table opens when the table its side path leaves from
+  // is beaten.
+  const side = SIDE_TABLES[presetId];
+  if (side) return Boolean(completed[presetId] || completed[side.after]);
   const idx = PRESET_ORDER.indexOf(presetId);
   if (idx <= 0) return true; // first in order, or unknown id (fail open)
   // A node you've beaten stays open even if a new node is later inserted

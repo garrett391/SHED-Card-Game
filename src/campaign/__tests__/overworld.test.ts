@@ -1,4 +1,4 @@
-import { PRESET_ORDER } from '../presets';
+import { PRESET_ORDER, SIDE_ORDER } from '../presets';
 import OVERWORLD from '../overworld.json';
 import { MAP_SCENES } from '../mapMeta';
 
@@ -41,8 +41,14 @@ test('the map says where its moving things are, all inside the painting', () => 
   }
 });
 
+test('every other-world table has a place at the end of a side path', () => {
+  for (const id of SIDE_ORDER) {
+    expect(OVERWORLD.sides).toHaveProperty(id);
+  }
+});
+
 test('every campaign node has a marker icon', () => {
-  for (const id of PRESET_ORDER) {
+  for (const id of [...PRESET_ORDER, ...SIDE_ORDER]) {
     expect(MAP_SCENES[id]?.icon).toBeDefined();
   }
 });

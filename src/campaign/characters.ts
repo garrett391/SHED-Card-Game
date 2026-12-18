@@ -571,6 +571,234 @@ export const CHARACTERS: Record<string, Character> = {
  * the Chaos Twins (you face them together), the Second Schism (Justin
  * brings followers) and the Council (every dissenter at once).
  */
+// ── The other worlds ─────────────────────────────────────────────────────────
+// Hosts of the secret tables down the map's side paths. None of them has
+// heard of Jake, the schisms or the Scribe, and none of it is canon.
+Object.assign(CHARACTERS, {
+  inspector: {
+    id: 'inspector',
+    name: 'Inspector Malone',
+    title: "Hasn't closed a case since the 2s went missing",
+    emoji: '🕵️',
+    portrait: null,
+    quips: [
+      'It was raining. It is always raining.',
+      'Fifty-two cards walked into this room. Forty-eight are accounted for.',
+      'Everybody at this table is a suspect. Especially me.',
+      'I have seen that card before. It did not end well for the last fella.',
+      'In this town you play what you are dealt, and you are dealt dirt.',
+      'No 2s. No second chances. I checked.',
+    ],
+    reactions: {
+      selfPickup: ['The pile always finds you in the end.', 'I have carried heavier.'],
+      selfBurn: ['Case closed.', 'Up in smoke. Like every lead I ever had.'],
+      selfLowerThan: ['Keep it low. Keep it quiet.'],
+      selfTransparent: ['You never saw this card. Understand?'],
+      humanPickup: ['Take it downtown.', 'That is evidence now.'],
+      humanBurn: ['Arson. I will add it to the file.'],
+    },
+    endLines: {
+      playerWon: ['You are free to go. Do not leave town.', 'Clean getaway. I almost respect it.'],
+      playerLost: ['Book \'em.', 'It is always the quiet ones. And you were not even quiet.'],
+    },
+  },
+  vivian: {
+    id: 'vivian',
+    name: 'Vivian Vale',
+    title: 'Knows exactly where the 2s went',
+    emoji: '💃',
+    portrait: null,
+    botStyle: 'schemer',
+    quips: [
+      'Of all the back rooms under all the windmills, you walked into mine.',
+      'A 2? Never heard of one, darling.',
+      'The Inspector thinks I took them. The Inspector thinks a lot of things.',
+      'I only play with people who can afford to lose.',
+      'Careful. I bite, and so does the pile.',
+    ],
+    reactions: {
+      selfPickup: ['A lady always picks up after herself.', 'How dreadfully inconvenient.'],
+      selfBurn: ['I do love a clean slate. Pity about the 2s.', 'Poof.'],
+      humanPickup: ['Oh, you poor thing.', 'It suits you.'],
+      humanBurn: ['My, my. Somebody plays rough.'],
+    },
+    endLines: {
+      playerWon: ['Well. You are full of surprises.', 'Go on, then. Before I change my mind.'],
+      playerLost: ['Nothing personal, darling.', 'You never stood a chance. But you stood beautifully.'],
+    },
+  },
+  zero: {
+    id: 'zero',
+    name: 'Zero',
+    title: 'Running forty hands at once',
+    emoji: '🦾',
+    portrait: null,
+    botStyle: 'sharp',
+    quips: [
+      'I have simulated this hand nine thousand times. You lose most of them.',
+      'Buffering. No, that was a joke.',
+      'Your tell is that you are made of meat.',
+      'Down here the deck shuffles you.',
+      'Latency on your side of the table, not mine.',
+    ],
+    reactions: {
+      selfPickup: ['Garbage collection.', 'A minor memory leak.'],
+      selfBurn: ['Stack overflow.', 'Wiped. Clean install.'],
+      selfTransparent: ['Null card. Nothing to see.'],
+      humanPickup: ['Download complete.', 'You have exceeded your storage.'],
+      humanBurn: ['Unexpected input.', 'That was not in the nine thousand.'],
+    },
+    endLines: {
+      playerWon: ['Recalculating.', 'An outlier. I will patch it.'],
+      playerLost: ['As simulated.', 'Thank you for the training data.'],
+    },
+  },
+  voltage: {
+    id: 'voltage',
+    name: 'Miss Voltage',
+    title: 'Overclocked since birth',
+    emoji: '⚡',
+    portrait: null,
+    botStyle: 'reckless',
+    quips: [
+      'Faster! Faster! Why is everyone so slow up top?',
+      'Three 8s and the whole grid goes dark. I love it.',
+      'I run on spite and neon.',
+      'You blink too much. Have you tried not blinking?',
+      'Zero counts cards. I count sparks.',
+    ],
+    reactions: {
+      selfPickup: ['Power surge. It happens.', 'Ow. Static.'],
+      selfBurn: ['BZZT!', 'Lights out!', 'Blew the fuse!'],
+      humanPickup: ['Shocking.', 'Grounded!'],
+      humanBurn: ['Ooh, sparks! Do it again!'],
+    },
+    endLines: {
+      playerWon: ['You are fast, for a surface type.', 'Rematch. Now. Now now now.'],
+      playerLost: ['Too slow!', 'Zap. That is the game.'],
+    },
+  },
+  marina: {
+    id: 'marina',
+    name: 'Queen Marina',
+    title: 'Ruler of the Drowned Table',
+    emoji: '🧜‍♀️',
+    portrait: null,
+    quips: [
+      'The tide gives. The tide takes. Mostly it takes.',
+      'We have played this hand since before your wood was a wood.',
+      'Mind the 9s. The current turns on them.',
+      'You are dripping on my table. No, wait. Everything is.',
+      'On land you shuffle. Down here the sea does it.',
+    ],
+    reactions: {
+      selfPickup: ['The tide comes in.', 'It all washes up eventually.'],
+      selfBurn: ['Boiled away.', 'To steam.'],
+      selfReset: ['Slack water. Play what you will.'],
+      humanPickup: ['Swept under.', 'The sea is generous today.'],
+      humanBurn: ['Fire? Down here? How novel.'],
+    },
+    endLines: {
+      playerWon: ['The surface breeds sharper minds than I recalled.', 'Go, air-breather, before the tide turns.'],
+      playerLost: ['All things sink in time.', 'Stay. We have room, and eternity.'],
+    },
+  },
+  barnacle: {
+    id: 'barnacle',
+    name: 'Old Barnacle',
+    title: 'Dealt in since the flood',
+    emoji: '🦀',
+    portrait: null,
+    botStyle: 'coward',
+    quips: [
+      'Sideways. Everything worth doing is done sideways.',
+      'I had a King once. A fish ate it.',
+      'Click click. That means your turn.',
+      'Is it still the same game? I have lost count of the centuries.',
+      'Her Majesty cheats. Do not tell her I said so.',
+    ],
+    reactions: {
+      selfPickup: ['More for the hoard.', 'Mine now. All mine. Oh dear.'],
+      selfBurn: ['Hot! Hot! Who boiled the pot?'],
+      humanPickup: ['Heh heh. Click.', 'Heavy, is it?'],
+    },
+    endLines: {
+      playerWon: ['Well scuttled.', 'Beaten by a thing with only two legs.'],
+      playerLost: ['Click click. That means I win.', 'Slow and sideways takes the table.'],
+    },
+  },
+  zorp: {
+    id: 'zorp',
+    name: 'Zorp',
+    title: 'Came forty light years for this',
+    emoji: '👽',
+    portrait: null,
+    quips: [
+      'We received your rules in the year of the long static.',
+      'On my world the 2 burns. It has always burned. Your version is strange.',
+      'Take us to your dealer.',
+      'We have studied your species. You hoard the wrong cards.',
+      'The 7 is invisible. Do not look at it. You are looking at it.',
+      'Forty light years. No snacks. Deal.',
+    ],
+    reactions: {
+      selfPickup: ['This was not in the transmission.', 'I will carry it to the mothership.'],
+      selfBurn: ['The 2 burns! As the signal foretold!', 'Disintegrated.'],
+      selfReset: ['The 10 resets. Obviously. Why do you stare?'],
+      selfTransparent: ['The invisible 7. A classic.'],
+      humanPickup: ['Specimen collected.', 'Fascinating. It takes them all.'],
+      humanBurn: ['Primitive, but effective.'],
+    },
+    endLines: {
+      playerWon: ['We will report that your world is defended.', 'The invasion is postponed. Well played.'],
+      playerLost: ['Your planet is ours. Best of three?', 'As the signal foretold.'],
+    },
+  },
+  blip: {
+    id: 'blip',
+    name: 'Blip',
+    title: 'Read the rules upside down',
+    emoji: '🛸',
+    portrait: null,
+    botStyle: 'novice',
+    quips: [
+      'Bleep. That means good luck. Or goodbye. Context matters.',
+      'I hold my cards with a different hand each turn. I have several.',
+      'Is this the one where you shed, or the one where you molt?',
+      'Zorp says I am not to touch the tractor beam during the game.',
+      'What is a "club"? We have brought one. It is large.',
+    ],
+    reactions: {
+      selfPickup: ['Many cards! I am winning!', 'Is this good? Zorp, is this good?'],
+      selfBurn: ['I did a burn! Did you see?'],
+      humanPickup: ['Now you are winning also!'],
+    },
+    endLines: {
+      playerWon: ['You have no cards. I am sorry for your loss.', 'Bleep! That one means well done.'],
+      playerLost: ['I won? Zorp! ZORP! I won!', 'Bleep. That one means sorry.'],
+    },
+  },
+  bessie: {
+    id: 'bessie',
+    name: 'Bessie',
+    title: 'Abducted. Has adapted.',
+    emoji: '🐄',
+    portrait: null,
+    botStyle: 'strategic',
+    quips: ['Moo.', 'Moo?', 'Mooo.', '...', 'Moo. (She seems confident.)', '*chews*'],
+    reactions: {
+      selfPickup: ['Moo...', '*sighs through her nose*'],
+      selfBurn: ['MOO!', 'Moo. (Smugly.)'],
+      humanPickup: ['Moo hoo hoo.'],
+      humanBurn: ['Moo?!'],
+    },
+    endLines: {
+      playerWon: ['Moo. (Graciously.)', '*turns back to the grass*'],
+      playerLost: ['Moo. (Devastatingly.)', 'You have been beaten by a cow.'],
+    },
+  },
+} satisfies Record<string, Character>);
+
 export const VARIANT_OPPONENTS: Record<string, string[]> = {
   'jake-classic': ['jake'],
   'the-spreading': ['farmhand', 'noble', 'barkeep'],
@@ -580,6 +808,11 @@ export const VARIANT_OPPONENTS: Record<string, string[]> = {
   'chaos-shed': ['gio', 'tati'],
   'second-schism': ['justin', 'acolyte', 'zealot'],
   'the-council': ['justin', 'greg', 'gio', 'tati'],
+  // the other worlds (SIDE_TABLES)
+  'back-room': ['inspector', 'vivian'],
+  'neon-deep': ['zero', 'voltage'],
+  'drowned-table': ['marina', 'barnacle'],
+  'the-visitors': ['zorp', 'blip', 'bessie'],
 };
 
 /** Characters for a variant (empty array if none assigned). */

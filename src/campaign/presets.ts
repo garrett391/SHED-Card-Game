@@ -99,6 +99,55 @@ export const RULE_PRESETS: Record<string, RuleConfig> = {
       "Stick-up: whoever plays a 7 swaps their worst card for the next player's best, if it's better. Power cards (10, 2, 8) count as the best, then Ace down to 3. 7s are never taken. Bandits never rob each other, but you can rob them.",
   },
 
+  // ── Other worlds ──────────────────────────────────────────────────────────
+  // Secret tables down the map's side paths (SIDE_TABLES below). Not part
+  // of the ladder: nothing waits on them and the story never mentions them.
+  // Each is one of the campaign's rules knocked sideways.
+
+  // Under the windmill: a smoky room where it is always raining outside.
+  'back-room': {
+    ...DEFAULT_RULES,
+    id: 'back-room',
+    name: 'The Back Room',
+    description: 'Somebody lifted every 2 from the deck. No resets: what goes on the pile stays on the pile.',
+    flavorText: 'Nobody gets a fresh start in this town.',
+    removedRanks: [2],
+  },
+
+  // Down the mine, past where Greg stopped digging: a city of light.
+  'neon-deep': {
+    ...DEFAULT_RULES,
+    id: 'neon-deep',
+    name: 'The Neon Deep',
+    description: 'Overclocked. Three 8s in a row crash the pile like a 10, and a 10 burns straight through a 7.',
+    flavorText: 'Down here the pile has a refresh rate.',
+    tripleTransparentBurns: true,
+    burnRankOverridesLowerThan: true,
+  },
+
+  // Behind the waterfall: a table under the water, where the tide decides.
+  'drowned-table': {
+    ...DEFAULT_RULES,
+    id: 'drowned-table',
+    name: 'The Drowned Table',
+    description: 'The tide turns on every 9: play one and the direction of play reverses.',
+    flavorText: 'Everything comes back round, down here.',
+    reverseRank: 9,
+  },
+
+  // At the marsh ruin: visitors who learned the game from a bad signal.
+  'the-visitors': {
+    ...DEFAULT_RULES,
+    id: 'the-visitors',
+    name: 'The Visitors',
+    description: 'They picked the rules up by radio, and it came through scrambled: the 10 resets, the 2 burns, the 7 is invisible and the 8 means play lower.',
+    flavorText: 'We come in peace. Deal.',
+    resetRank: 10,
+    burnRank: 2,
+    transparentRank: 7,
+    lowerThanRank: 8,
+  },
+
   // Seat rules for the bandits. Not a campaign node: absent from
   // PRESET_ORDER, so it never appears on the map or in free play.
   bandit: {
@@ -110,6 +159,21 @@ export const RULE_PRESETS: Record<string, RuleConfig> = {
     stickUp: true,
   },
 };
+
+/**
+ * The other worlds: secret tables at the ends of the map's side paths.
+ * Each shows up on the map once the table its path leaves from (`after`)
+ * is beaten, as a "?" until it is beaten itself. They sit outside the
+ * ladder: beating one unlocks nothing but itself (in free play, the rules
+ * screen and as a Home scene).
+ */
+export const SIDE_TABLES: Record<string, { after: string }> = {
+  'back-room': { after: 'the-spreading' },
+  'neon-deep': { after: 'super-tens' },
+  'the-visitors': { after: 'second-schism' },
+  'drowned-table': { after: 'the-council' },
+};
+export const SIDE_ORDER: string[] = Object.keys(SIDE_TABLES);
 
 /** Get a preset by ID, falling back to Jake's Classic. */
 export function getPreset(id: string): RuleConfig {

@@ -31,6 +31,9 @@ A cross-platform (iOS / Android / Web) mobile app for the card game
   to the Council of Schisms, story cinematics, named hosts with table talk
   and end-of-game lines, nodes that unlock in order. It ends on "to be
   continued" for now; Chris the Scribe's finale isn't built yet
+- Four secret **other-world tables** down the map's side paths (a noir
+  back room, a neon city, visiting aliens, a drowned kingdom), each with
+  its own rules twist and hosts
 - **Game over** screen with final standings and per-game stats, and an
   in-game **log** of every play
 - **Achievements**, remembered on the device

@@ -15,3 +15,15 @@ describe('isUnlocked', () => {
     expect(isUnlocked(old, 'chaos-shed')).toBe(true);
   });
 });
+
+describe('the other worlds', () => {
+  test('a secret table opens when the table its side path leaves from is beaten', () => {
+    expect(isUnlocked({}, 'back-room')).toBe(false);
+    expect(isUnlocked({ 'jake-classic': true }, 'back-room')).toBe(false);
+    expect(isUnlocked({ 'jake-classic': true, 'the-spreading': true }, 'back-room')).toBe(true);
+  });
+
+  test('beating one opens nothing on the ladder', () => {
+    expect(isUnlocked({ 'back-room': true }, 'justins-schism')).toBe(false);
+  });
+});

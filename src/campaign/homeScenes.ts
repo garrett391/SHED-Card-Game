@@ -105,6 +105,50 @@ export const HOME_SCENES: HomeScene[] = [
   },
 ];
 
+/**
+ * Scenes from the other worlds (SIDE_TABLES in presets.ts). Home never
+ * follows the campaign into these; beating the secret table unlocks its
+ * scene for pinning, like any other.
+ */
+export const SIDE_SCENES: HomeScene[] = [
+  {
+    id: 'back-room',
+    name: 'The back room',
+    image: require('../../assets/images/noir/splash-noir.png'),
+    base: '#0b0b0d',
+    accent: '#dcdcdc',
+    panel: 'rgba(24,24,28,0.9)',
+    line: '#55555c',
+  },
+  {
+    id: 'neon-deep',
+    name: 'The Neon Deep',
+    image: require('../../assets/images/other/splash-cyber-punk.png'),
+    base: '#0a0a14',
+    accent: '#ff6fb8',
+    panel: 'rgba(26,14,36,0.9)',
+    line: '#5a3a78',
+  },
+  {
+    id: 'the-visitors',
+    name: "The visitors' ship",
+    image: require('../../assets/images/space/spash-space.png'),
+    base: '#0a0818',
+    accent: '#9dbcff',
+    panel: 'rgba(18,16,44,0.9)',
+    line: '#3f3f86',
+  },
+  {
+    id: 'drowned-table',
+    name: 'The Drowned Table',
+    image: require('../../assets/images/other/splash-atlantis.png'),
+    base: '#04161c',
+    accent: '#5fe6d6',
+    panel: 'rgba(6,32,40,0.9)',
+    line: '#256a70',
+  },
+];
+
 /** What profileStore.homeScene holds when no scene is pinned. */
 export const FOLLOW_CAMPAIGN = 'follow';
 
@@ -117,7 +161,10 @@ export function campaignPlace(completed: Record<string, true>): string {
 
 /** Scenes that can be pinned: the first one, and any whose table is beaten. */
 export function unlockedScenes(completed: Record<string, true>): HomeScene[] {
-  return HOME_SCENES.filter((s) => s.id === PRESET_ORDER[0] || completed[s.id]);
+  return [
+    ...HOME_SCENES.filter((s) => s.id === PRESET_ORDER[0] || completed[s.id]),
+    ...SIDE_SCENES.filter((s) => completed[s.id]),
+  ];
 }
 
 /**
