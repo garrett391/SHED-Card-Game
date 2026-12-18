@@ -314,9 +314,7 @@ def house(cv: Canvas, x: int, y: int, w: int = 14, roof='roof', chimney: bool = 
         cx = x + w - 4
         cv.rect(cx, y - rh - 2, 3, 5, R['rock'][2])
         cv.outline_rect(cx - 1, y - rh - 3, 5, 6)
-        for k, (ox, oy, r) in enumerate([(1, -6, 1.6), (3, -9, 2.0), (2, -13, 2.4)]):
-            cv.blob([(cx + 1 + ox, y - rh - 3 + oy, r)], R['fog'], outline=None)
-        alive(cv, 'smoke', cx + 1, y - rh - 5, 1)
+        alive(cv, 'smoke', cx + 1, y - rh - 4, 1)     # the app draws the smoke, and moves it
 
 
 def campfire(cv: Canvas, x: int, y: int) -> None:
@@ -1957,21 +1955,37 @@ def pick(cv: Canvas, rng: random.Random, want, count: int, gap: int, box=None) -
     return [[x * SCALE, y * SCALE] for x, y in sorted(out, key=lambda p: (p[1], p[0]))]
 
 
-def life(cv: Canvas, horizon: int, pool: tuple[int, int]) -> dict:
+def life(cv: Canvas, horizon: int, pool: tuple[int, int], river: list[tuple[float, float]]) -> dict:
     """Everything the app animates over the painting; see LIFE."""
     rng = random.Random(7)          # its own, so the painting doesn't change with it
 
+    blue = lambda c: c[2] > 170 and c[2] > c[0] + 70 and c[2] > c[1] + 30
+    wet = lambda x, y: 0 < x < MW - 1 and 0 < y < MH - 1 and all(
+        blue(cv.px[x + i, y + j]) for i in (-1, 0, 1) for j in (-1, 0, 1))
+
     def watery(c, x, y):
-        blue = lambda c: c[2] > 170 and c[2] > c[0] + 70 and c[2] > c[1] + 30
         return 2 < x < MW - 3 and 2 < y < MH - 3 and all(
             blue(cv.px[x + i, y + j]) for i in (-2, 0, 2) for j in (-2, 0, 2))
 
     molten = lambda c, x, y: c[0] > 200 and c[1] < 140 and c[2] < 60
     star = lambda c, x, y: c in (WHITE, R['fog'][3]) and 0 < x < MW - 1 and all(
         cv.px[x + i, y][2] < 130 for i in (-1, 1))
+    # Ripples carried down the river: each a short run of the current, set
+    # a little to one side or the other of midstream. None under a bridge.
+    flow = []
+    for n, i in enumerate(range(4, len(river) - 22, 3)):
+        side = (-3, 1, 3, -1, 2, -2, 0)[n % 7]
+        run = []
+        for j in (i, i + 7, i + 14, i + 21):
+            (x, y), (x2, y2) = river[j], river[j + 1]
+            d = math.hypot(x2 - x, y2 - y) or 1
+            run.append((round(x - (y2 - y) / d * side), round(y + (x2 - x) / d * side)))
+        if all(wet(x, y) for x, y in run):
+            flow.append([[x * SCALE, y * SCALE] for x, y in run])
     px_, py_ = pool
     face = PLATEAU[4]
     return {
+        'flow': flow,
         # [x, y, size]: chimneys, and the volcano's crater (size 3)
         'smoke': LIFE['smoke'],
         'fires': LIFE['fires'],
@@ -2133,7 +2147,7 @@ def build() -> None:
     for pts in road:
         on_path.near(pts, 14)
     clouds(cv, rng, 46, 404, MW + 6, 226, 9, keep=lambda x, y: on_path(int(x), int(y)))
-    alive_things = life(cv, horizon, (pool_x, pool_y))
+    alive_things = life(cv, horizon, (pool_x, pool_y), river)
     for x, y in NODES.values():
         node_pad(cv, x, y)
 

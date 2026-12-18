@@ -224,10 +224,11 @@ worlds" for the unused splashes; Chris hidden in the background.
 
 The painting is still, but small things move over it: smoke from the
 village chimneys and the volcano, the campfire and torches, the wisps in
-Jake's wood, glints on the river and lake, the waterfall, embers in the
-lava and stars that blink. The map script notes where each is (`life` in
+Jake's wood, ripples running down the river, glints on the river and
+lake, the waterfall, embers in the lava and stars that blink. The chimney
+smoke is not in the painting at all: the app draws it, so it can rise. The map script notes where each is (`life` in
 overworld.json) and `src/components/MapLife.tsx` animates a few pixels
-over them. Off when the device asks for reduced motion.
+over them. Held still when the device asks for reduced motion.
 
 Each table's marker carries a small pixel icon on its own colour (a
 playing card, the moon, the chapel, a flame, a bandit's hat, the big top,

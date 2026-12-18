@@ -1,7 +1,8 @@
 /**
  * The small things that move on the campaign map: chimney and volcano
- * smoke, flames, wisps in Jake's wood, glints on the water, the waterfall,
- * embers in the lava and stars that blink.
+ * smoke, flames, wisps in Jake's wood, the river's current, glints on the
+ * water, the waterfall, embers in the lava and stars that blink. The
+ * chimney smoke is drawn here, not in the painting.
  *
  * The map itself is one still painting. Where these things are comes from
  * scripts/map/build_overworld.py (`life` in src/campaign/overworld.json);
@@ -18,7 +19,7 @@ const LIFE = OVERWORLD.life;
 const PX = LIFE.pixel;
 
 /** How long each clock takes to go round, in ms. */
-const CLOCKS = { flame: 520, fall: 900, glint: 2300, star: 3700, smoke: 4200, wisp: 5300 };
+const CLOCKS = { flame: 520, fall: 900, glint: 2300, flow: 2100, star: 3700, smoke: 4200, wisp: 5300 };
 type Clock = keyof typeof CLOCKS;
 
 /**
@@ -56,6 +57,7 @@ const bump = (from: number, to: number, peak = 1) => (t: number) => {
 /** A fraction that looks random but is the same every time for item `i`. */
 const scatter = (i: number, salt = 0) => ((i * 7 + salt * 3) % 10) / 10;
 
+/** `running` false holds everything still (out of view, or reduced motion). */
 function MapLife({ k, running }: { k: number; running: boolean }) {
   const clocks = useRef(
     Object.fromEntries(
@@ -160,19 +162,69 @@ function MapLife({ k, running }: { k: number; running: boolean }) {
       });
     });
 
-    // Smoke: three puffs from each chimney, rising, spreading and thinning.
+    // The river runs: ripples ride the current a little way, then fade.
+    LIFE.flow.forEach((run, i) => {
+      const offset = scatter(i, i % 4);
+      const along = [0, 1 / 3, 2 / 3, 1];
+      const ride = (axis: 0 | 1) => (t: number) => {
+        const n = Math.min(2, Math.floor(t * 3));
+        const f = (t - along[n]) * 3;
+        return (run[n][axis] + (run[n + 1][axis] - run[n][axis]) * f - run[0][axis]) * k;
+      };
+      out.push(
+        <Animated.View
+          key={`flow${i}`}
+          style={[
+            styles.dot,
+            {
+              left: run[0][0] * k,
+              top: run[0][1] * k,
+              width: 2 * px,
+              height: 2 * px,
+              backgroundColor: i % 3 ? '#c4e6ff' : '#ffffff',
+              opacity: phased(clocks.flow, offset, bump(0, 1, 0.9), 9),
+              transform: [
+                { translateX: phased(clocks.flow, offset, ride(0), 9) },
+                { translateY: phased(clocks.flow, offset, ride(1), 9) },
+              ],
+            },
+          ]}
+        />,
+      );
+    });
+
+    // Smoke: puffs leave each chimney one after another, swell as they
+    // rise, lean with the wind and thin away. (The volcano's is dark and
+    // three times the size.)
+    const PUFFS = 4;
     LIFE.smoke.forEach(([x, y, size], i) => {
-      const big = size > 1; // the volcano
-      for (let puff = 0; puff < 3; puff++) {
-        const offset = (puff / 3 + scatter(i) * 0.3) % 1;
-        dot(`smoke${i}-${puff}`, x - (size * PX) / 2, y - size * PX, size * 2, big ? '#605a62' : '#c2c8de', {
-          opacity: phased(clocks.smoke, offset, bump(0, 1, big ? 0.9 : 0.75)),
-          transform: [
-            { translateX: phased(clocks.smoke, offset, (t) => t * 3 * size * px) },
-            { translateY: phased(clocks.smoke, offset, (t) => -t * 13 * size * px) },
-            { scale: phased(clocks.smoke, offset, (t) => 0.6 + t) },
-          ],
-        });
+      const big = size > 1;
+      const wide = big ? size * 2 : 3; // a puff's width as it leaves, in painted pixels
+      for (let puff = 0; puff < PUFFS; puff++) {
+        const offset = (puff / PUFFS + scatter(i) * 0.2) % 1;
+        dot(
+          `smoke${i}-${puff}`,
+          x - (wide * PX) / 2,
+          y - wide * PX,
+          wide,
+          big ? (puff % 2 ? '#605a62' : '#484248') : puff % 2 ? '#e6eaf6' : '#c2c8de',
+          {
+            borderRadius: px,
+            // there from the start, gone by the top
+            opacity: phased(clocks.smoke, offset, (t) => (t < 0.1 ? t / 0.1 : 1 - ((t - 0.1) / 0.9) ** 2), 10),
+            transform: [
+              {
+                translateX: phased(
+                  clocks.smoke,
+                  offset,
+                  (t) => (t * 5 + Math.sin(t * 2 * Math.PI) * 1.2) * size * px,
+                ),
+              },
+              { translateY: phased(clocks.smoke, offset, (t) => -t * 15 * size * px) },
+              { scale: phased(clocks.smoke, offset, (t) => 0.7 + t * 1.2) },
+            ],
+          },
+        );
       }
     });
 

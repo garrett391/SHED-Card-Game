@@ -281,7 +281,7 @@ export default function CampaignScreen() {
                 resizeMode="stretch"
                 accessibilityIgnoresInvertColors
               />
-              {!lessMotion && <MapLife k={k} running={inFront} />}
+              <MapLife k={k} running={inFront && !lessMotion} />
               {PRESET_ORDER.map((id, i) => {
                 const pos = NODE_POS[id];
                 if (!pos) return null; // not painted yet; see the map script
