@@ -11,3 +11,17 @@ test('every campaign node is painted on the overworld, in ladder order', () => {
     expect(OVERWORLD.nodes).toHaveProperty(id);
   }
 });
+
+// The heroes walk the road to a newly unlocked node (app/campaign.tsx), so
+// every node but the first needs a walk that starts on the node before it
+// and ends on the node itself.
+test('every node after the first has a road to walk from the one before', () => {
+  const nodes = OVERWORLD.nodes as Record<string, { x: number; y: number }>;
+  const walks = OVERWORLD.walks as Record<string, number[][]>;
+  PRESET_ORDER.slice(1).forEach((id, i) => {
+    const walk = walks[id];
+    expect(walk.length).toBeGreaterThan(1);
+    expect(walk[0]).toEqual([nodes[PRESET_ORDER[i]].x, nodes[PRESET_ORDER[i]].y]);
+    expect(walk[walk.length - 1]).toEqual([nodes[id].x, nodes[id].y]);
+  });
+});

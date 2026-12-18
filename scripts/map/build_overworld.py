@@ -8,8 +8,9 @@ Writes:
     assets/map/heroes.png        the three disciples as one small sprite
     assets/story/ending-*.png    two crops of the tower on its peak, used by
                                  the campaign's ending cutscene
-    src/campaign/overworld.json  map size, hero sprite size and each node's
-                                 position, keyed by preset id; read by
+    src/campaign/overworld.json  map size, hero sprite size, each node's
+                                 position and the road to it from the node
+                                 before, keyed by preset id; read by
                                  app/campaign.tsx
 
 One continuous country with no sea around it: Jake's deep wood in the
@@ -31,7 +32,7 @@ filler) is painted in "The land" below.
 To add a node: write a painter for it, add it to REGIONS in ladder order
 (the order must match PRESET_ORDER in src/campaign/presets.ts; a test
 checks this), give it a place in NODES, TILES, RESERVED and SCATTER_ON, add
-it to ROAD, then re-run this script. Output is deterministic (fixed seed).
+it to ROAD (and its stretch to ROUTE), then re-run this script. Output is deterministic (fixed seed).
 
 Requires Pillow (pip install pillow).
 """
@@ -1179,21 +1180,26 @@ def paint_sky(cv: Canvas, rng: random.Random, horizon: int = 128) -> None:
     cv.blob([(70, 30, 9)], [(170, 170, 150), (210, 208, 184), (238, 236, 214), (252, 250, 236)])
 
 
+HAZE = (86, 92, 140)        # night air between the eye and a far peak
+
+
 def peak(cv: Canvas, cx: int, base: int, h: int, w: int, ramp=None, snow: float = 0.4,
-         seed: int = 0) -> None:
+         seed: int = 0, haze: float = 0.0) -> None:
     """A mountain: lit left face, shaded right, a ragged ridge between them
-    and a snow cap. (cx, base) is the middle of its foot; w its half-width."""
+    and a snow cap. (cx, base) is the middle of its foot; w its half-width.
+    `haze` fades a far peak toward the night so nearer ones stand off it."""
     ramp = ramp or R['rock']
     top = base - h
     for yy in range(top, base + 1):
         t = (yy - top) / h
-        half = w * t + 1.5 * noise(cx + seed, yy, 5, 61) * t
+        half_l = w * t + 4 * (noise(cx + seed, yy, 6, 61) - 0.5) * min(1, t * 3)
+        half_r = w * t + 4 * (noise(cx + seed, yy, 6, 66) - 0.5) * min(1, t * 3)
         ridge = cx + (noise(seed, yy, 7, 62) - 0.5) * 10 * t
         snow_line = snow + 0.1 * noise(seed, cx, 3, 63)
-        for xx in range(int(cx - half), int(cx + half) + 1):
+        for xx in range(int(cx - half_l), int(cx + half_r) + 1):
             if not cv.ok(xx, yy):
                 continue
-            edge = xx in (int(cx - half), int(cx + half))
+            edge = xx in (int(cx - half_l), int(cx + half_r))
             lit = xx < ridge
             jag = noise(xx, yy, 4, 64 + seed)
             if t < snow_line + (jag - 0.5) * 0.14:
@@ -1206,7 +1212,9 @@ def peak(cv: Canvas, cx: int, base: int, h: int, w: int, ramp=None, snow: float 
                     col = ramp[0] if crease else ramp[2] if jag > 0.7 else ramp[1]
             if yy > base - 5 and _hash(xx, yy, 65) < (yy - (base - 5)) / 6:
                 continue                      # fray the foot into the ground
-            cv.set(xx, yy, INK if edge and t > 0.04 else col)
+            if edge and t > 0.04:
+                col = INK
+            cv.set(xx, yy, mix(col, HAZE, haze) if haze else col)
 
 
 def paint_tower(cv: Canvas, cx: int, base: int) -> None:
@@ -1518,7 +1526,7 @@ def n(pid: str) -> tuple[int, int]:
 # The road, table to table. It doubles back through the canyon, crosses the
 # river twice, splits to pass the lake on both sides and climbs to the tower.
 ROAD = [
-    [(40, 692), n('jake-classic'), (168, 654), n('the-spreading'), (292, 642), (322, 634)],
+    [(-12, 742), (14, 716), (40, 692), n('jake-classic'), (168, 654), n('the-spreading'), (292, 642), (322, 634)],
     [(322, 634), (360, 652), n('justins-schism'), (468, 690), (524, 670), (538, 618), (520, 566),
      n('super-tens'), (474, 494), (456, 466)],
     [(456, 466), (418, 478), (382, 468), n('the-pass'), (310, 480), (288, 474), (262, 466), (244, 462)],
@@ -1536,6 +1544,9 @@ SPURS = [
     [(402, 274), (420, 302), (400, 332)],                     # to the foot of the waterfall
     [(40, 238), (26, 226), (22, 208)],                        # to the ruin in the marsh
 ]
+# The way the heroes walk it, table to table: ROAD's stretches in order,
+# taking the lake's west shore.
+ROUTE = [0, 1, 2, 3, 4, 6, 7, 8]
 BRIDGES = [((306, 637), (346, 645)), ((254, 465), (210, 451)), ((176, 387), (206, 376))]
 
 
@@ -1575,6 +1586,20 @@ def node_pad(cv: Canvas, x: int, y: int) -> None:
         for xx in range(x - 14, x + 15):
             if 13 < math.hypot(xx - x, yy - y) <= 14:
                 cv.set(xx, yy, INK)
+
+
+def walks(road: list[list[tuple[float, float]]]) -> dict[str, list[list[int]]]:
+    """The road from each table to the next as a polyline in map pixels,
+    keyed by the table it arrives at: the heroes walk it when a table unlocks."""
+    route = [p for i in ROUTE for p in road[i]]
+    at = {pid: min(range(len(route)), key=lambda i: math.hypot(route[i][0] - x, route[i][1] - y))
+          for pid, (x, y) in NODES.items()}
+    order = [pid for pid, _ in REGIONS]
+    out = {}
+    for a, b in zip(order, order[1:]):
+        leg = route[at[a]:at[b]:10] + [route[at[b]]]       # a point every 6 art pixels
+        out[b] = [[round(x * SCALE), round(y * SCALE)] for x, y in leg]
+    return out
 
 
 def paint_spur(cv: Canvas, pts: list[tuple[float, float]]) -> None:
@@ -1890,7 +1915,7 @@ def build() -> None:
     for base, x, h, w_, seed in sorted(peaks):
         if abs(x - TOWER[0]) < 30:
             continue                 # a gap in the wall: the tower's top stands against the night
-        peak(cv, x, base, h, w_, seed=seed)
+        peak(cv, x, base, h, w_, seed=seed, haze=0.3)
     clouds(cv, rng, 70, -10, MW + 10, 108, 5)
     for base, x, h, w_, seed in sorted(front):
         peak(cv, x, base, h, w_, seed=seed)
@@ -1924,6 +1949,8 @@ def build() -> None:
     for a, b in BRIDGES:
         paint_bridge(cv, a, b)
     great = (0, 508, 96, 612)                               # the elder tree's ground
+    taken.box(518, 696, 562, 750)                           # the standing stones
+    taken.box(0, 184, 34, 212)                              # the marsh ruin
 
     def clear_for(owner: str | None) -> Clear:
         def clear(x: int, y: int) -> bool:
@@ -2031,8 +2058,13 @@ def build() -> None:
         'tower': {'x': tx * SCALE, 'y': (ty - 54) * SCALE, 'width': 34 * SCALE, 'height': 112 * SCALE},
         'order': [pid for pid, _ in REGIONS],
         'nodes': placed,
+        # The road from the table before, keyed by the table it reaches.
+        'walks': {pid: f'@{pid}@' for pid in walks(road)},
     }
-    (ROOT / 'src' / 'campaign' / 'overworld.json').write_text(json.dumps(meta, indent=2) + '\n')
+    text = json.dumps(meta, indent=2)
+    for pid, leg in walks(road).items():                    # one line per walk
+        text = text.replace(f'"@{pid}@"', json.dumps(leg, separators=(',', ':')))
+    (ROOT / 'src' / 'campaign' / 'overworld.json').write_text(text + '\n')
     print(f'overworld {MW * SCALE}x{MH * SCALE}, {len(REGIONS)} nodes')
 
 

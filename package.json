@@ -1,6 +1,6 @@
 {
   "name": "shed",
-  "version": "0.5.41",
+  "version": "0.5.42",
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",

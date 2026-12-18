@@ -8,6 +8,10 @@
  * the screen and lays live node markers over it. Node states:
  *   - completed: gold marker with a star
  *   - current:   pulsing marker, the three heroes standing on it
+ *
+ * When a table has just been won, the heroes walk the road from it to the
+ * next one and the map pans with them. Once you pan them off screen, a
+ * button brings you back to them.
  *   - available: unlocked but off the frontier (gap-y progress data)
  *   - locked:    dark marker, 🔒, tagline replaced by an unlock hint
  *
@@ -17,12 +21,15 @@
  * Adding a node: paint its region in the map script and re-run it (see the
  * script's header). A test checks every campaign preset has a position.
  */
-import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  Easing,
   Image,
   LayoutChangeEvent,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -30,7 +37,7 @@ import {
   View,
 } from 'react-native';
 import { theme } from '../src/components/theme';
-import { Lock, Star, Trophy } from 'lucide-react-native';
+import { ChevronRight, LocateFixed, Lock, Star, Trophy } from 'lucide-react-native';
 import { RULE_PRESETS, PRESET_ORDER } from '../src/campaign/presets';
 import { MAP_SCENES, DEFAULT_SCENE } from '../src/campaign/mapMeta';
 import { isUnlocked, useCampaignStore } from '../src/store/campaignStore';
@@ -52,6 +59,36 @@ type NodeState = 'completed' | 'current' | 'available' | 'locked';
 type NodePos = { x: number; y: number };
 const NODE_POS = OVERWORLD.nodes as Record<string, NodePos>;
 const TOWER = OVERWORLD.tower;
+/** The road to each node from the one before it, in map units. */
+const WALKS = OVERWORLD.walks as Record<string, number[][]>;
+/** Map units the heroes cover in a second (about two phone widths in 3s). */
+const WALK_SPEED = 520;
+
+/** The node the heroes last stood on while the app has been open, so that
+ *  when the frontier moves they can walk on from it. */
+let stoodAt: string | null = null;
+
+/** A walk as Animated ranges: how far along (0 to 1) each point is. */
+function walkRanges(leg: number[][]) {
+  const at = [0];
+  for (let i = 1; i < leg.length; i++) {
+    const d = Math.hypot(leg[i][0] - leg[i - 1][0], leg[i][1] - leg[i - 1][1]);
+    at.push(at[i - 1] + Math.max(d, 0.01)); // ranges must keep rising
+  }
+  const length = at[at.length - 1];
+  return { length, input: at.map((d) => d / length) };
+}
+
+/** Where on a walk the heroes are at `t` (0 to 1), in map units. */
+function walkPoint(leg: number[][], input: number[], t: number): NodePos {
+  let i = 1;
+  while (i < input.length - 1 && input[i] < t) i++;
+  const f = (t - input[i - 1]) / (input[i] - input[i - 1]);
+  return {
+    x: leg[i - 1][0] + (leg[i][0] - leg[i - 1][0]) * f,
+    y: leg[i - 1][1] + (leg[i][1] - leg[i - 1][1]) * f,
+  };
+}
 
 export default function CampaignScreen() {
   const router = useRouter();
@@ -85,18 +122,100 @@ export default function CampaignScreen() {
   const mapW = OVERWORLD.width * k;
   const mapH = OVERWORLD.height * k;
 
-  // Open the map centred on where the heroes stand (the frontier, or the
-  // last node once the campaign is complete).
+  // The heroes stand at the frontier, or the last node once the campaign
+  // is complete.
   const focusId = currentId ?? PRESET_ORDER[PRESET_ORDER.length - 1];
-  useEffect(() => {
-    if (!width || !viewportH) return;
+
+  /** Pan so a spot on the map (in map units) sits mid-screen. */
+  const centreOn = useCallback(
+    (pos: NodePos, animated: boolean) => {
+      const x = Math.max(0, Math.min(pos.x * k - width / 2, mapW - width));
+      const y = Math.max(0, Math.min(pos.y * k - viewportH / 2, mapH - viewportH));
+      scrollRef.current?.scrollTo({ y, animated });
+      sideScrollRef.current?.scrollTo({ x, animated });
+    },
+    [k, width, viewportH, mapW, mapH],
+  );
+
+  // How far along the road to `focusId` the heroes are: 1 is standing on it.
+  const walk = useRef(new Animated.Value(1)).current;
+  const [walking, setWalking] = useState(false);
+  const leg = WALKS[focusId];
+  const ranges = useMemo(() => (leg ? walkRanges(leg) : null), [leg]);
+
+  // Each time the map comes up it opens centred on the heroes. If the
+  // frontier has moved on a node since they were last seen, they walk there
+  // from the old one and the map follows.
+  useFocusEffect(
+    useCallback(() => {
+      const pos = NODE_POS[focusId];
+      if (!width || !viewportH || !pos) return;
+      const from = stoodAt;
+      stoodAt = focusId;
+      const movedOn =
+        !!from && !!leg && !!ranges &&
+        PRESET_ORDER.indexOf(from) === PRESET_ORDER.indexOf(focusId) - 1;
+      if (!movedOn) {
+        walk.setValue(1);
+        centreOn(pos, false);
+        return;
+      }
+      walk.setValue(0);
+      setWalking(true);
+      centreOn(walkPoint(leg, ranges.input, 0), false);
+      const follow = walk.addListener(({ value }) =>
+        centreOn(walkPoint(leg, ranges.input, value), false),
+      );
+      Animated.timing(walk, {
+        toValue: 1,
+        delay: 500,
+        duration: Math.max(1200, (ranges.length / WALK_SPEED) * 1000),
+        easing: Easing.inOut(Easing.quad),
+        useNativeDriver: false, // the pan follows it from JS
+      }).start(() => setWalking(false));
+      return () => {
+        walk.removeListener(follow);
+        walk.stopAnimation();
+        walk.setValue(1);
+        setWalking(false);
+      };
+    }, [focusId, width, viewportH, leg, ranges, walk, centreOn]),
+  );
+
+  // Where the heroes are drawn, in screen points on the map.
+  const heroX = leg && ranges
+    ? walk.interpolate({ inputRange: ranges.input, outputRange: leg.map((p) => p[0] * k) })
+    : NODE_POS[focusId]?.x * k;
+  const heroY = leg && ranges
+    ? walk.interpolate({ inputRange: ranges.input, outputRange: leg.map((p) => p[1] * k) })
+    : NODE_POS[focusId]?.y * k;
+  // A little bounce in their step: one hop about every 40 map units.
+  const hop = useMemo(() => {
+    const steps = ranges ? Math.max(2, Math.round(ranges.length / 80) * 2) : 2;
+    return walk.interpolate({
+      inputRange: Array.from({ length: steps + 1 }, (_, i) => i / steps),
+      outputRange: Array.from({ length: steps + 1 }, (_, i) => (i % 2 ? -3 : 0)),
+    });
+  }, [walk, ranges]);
+
+  // Offer a way back to the heroes once they've been panned out of view.
+  const scrolled = useRef({ x: 0, y: 0 });
+  const [heroesInView, setHeroesInView] = useState(true);
+  const checkHeroes = () => {
     const pos = NODE_POS[focusId];
-    if (!pos) return;
-    const x = Math.max(0, Math.min(pos.x * k - width / 2, mapW - width));
-    const y = Math.max(0, Math.min(pos.y * k - viewportH / 2, mapH - viewportH));
-    scrollRef.current?.scrollTo({ y, animated: false });
-    sideScrollRef.current?.scrollTo({ x, animated: false });
-  }, [width, viewportH, focusId, k, mapW, mapH]);
+    if (!pos || !width || !viewportH) return;
+    const x = pos.x * k - scrolled.current.x;
+    const y = pos.y * k - scrolled.current.y;
+    setHeroesInView(x > 0 && x < width && y > 0 && y < viewportH);
+  };
+  const onScrollY = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrolled.current.y = e.nativeEvent.contentOffset.y;
+    checkHeroes();
+  };
+  const onScrollX = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrolled.current.x = e.nativeEvent.contentOffset.x;
+    checkHeroes();
+  };
 
   const onLayout = (e: LayoutChangeEvent) => {
     setWidth(e.nativeEvent.layout.width);
@@ -105,22 +224,38 @@ export default function CampaignScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.progressRow}>
+      <Pressable
+        style={styles.progressRow}
+        // With every table restored, this points the way to the tower.
+        disabled={!allDone}
+        onPress={() => centreOn({ x: TOWER.x, y: TOWER.y }, true)}
+        accessibilityRole={allDone ? 'button' : 'text'}
+        accessibilityHint={allDone ? 'Shows the tower on the map' : undefined}
+      >
         {allDone && <Trophy size={14} color={theme.color.accent} strokeWidth={2.25} />}
         <Text style={styles.progress}>
           {allDone
             ? `All ${doneCount} tables restored. Something stirs beyond the fog…`
             : `${doneCount} / ${PRESET_ORDER.length} tables restored`}
         </Text>
-      </View>
+        {allDone && <ChevronRight size={16} color={theme.color.textMuted} strokeWidth={2.25} />}
+      </Pressable>
       <View style={styles.viewport} onLayout={onLayout}>
         {width > 0 && (
-          <ScrollView ref={scrollRef} bounces={false} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            ref={scrollRef}
+            bounces={false}
+            showsVerticalScrollIndicator={false}
+            onScroll={onScrollY}
+            scrollEventThrottle={64}
+          >
             <ScrollView
               ref={sideScrollRef}
               horizontal
               bounces={false}
               showsHorizontalScrollIndicator={false}
+              onScroll={onScrollX}
+              scrollEventThrottle={64}
               // On a window wider than the map, sit it in the middle.
               contentContainerStyle={mapW < width ? { paddingHorizontal: (width - mapW) / 2 } : undefined}
             >
@@ -192,12 +327,17 @@ export default function CampaignScreen() {
                 </>
               )}
               {NODE_POS[focusId] && (
-                <View
+                <Animated.View
                   pointerEvents="none"
                   style={{
                     position: 'absolute',
-                    left: NODE_POS[focusId].x * k - (HEROES_W * k) / 2,
-                    top: NODE_POS[focusId].y * k - MARKER / 2 - HEROES_H * k + 2,
+                    left: -(HEROES_W * k) / 2,
+                    top: -MARKER / 2 - HEROES_H * k + 2,
+                    transform: [
+                      { translateX: heroX },
+                      { translateY: heroY },
+                      { translateY: hop },
+                    ],
                   }}
                 >
                   <Image
@@ -205,11 +345,22 @@ export default function CampaignScreen() {
                     accessibilityLabel="Erich, Nick and Garrett"
                     style={{ width: HEROES_W * k, height: HEROES_H * k }}
                   />
-                </View>
+                </Animated.View>
               )}
             </View>
             </ScrollView>
           </ScrollView>
+        )}
+        {!heroesInView && !walking && NODE_POS[focusId] && (
+          <Pressable
+            onPress={() => centreOn(NODE_POS[focusId], true)}
+            accessibilityRole="button"
+            accessibilityLabel="Back to the disciples"
+            hitSlop={8}
+            style={styles.locate}
+          >
+            <LocateFixed size={22} color={theme.color.textOnDark} strokeWidth={2.25} />
+          </Pressable>
         )}
       </View>
     </View>
@@ -337,6 +488,19 @@ const styles = StyleSheet.create({
     fontSize: 13,
     letterSpacing: 0.5,
     flexShrink: 1,
+  },
+  locate: {
+    position: 'absolute',
+    right: 14,
+    bottom: 18,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: '#181820',
+    backgroundColor: 'rgba(24,24,40,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   marker: {
     width: MARKER,

@@ -190,6 +190,12 @@ repainted Nov 2026 as one fairytale land, wider and taller than the screen,
 that you pan across. No sea round it: the map runs to its edges. The three
 heroes stand at the current node.
 
+When a table is won and the next unlocks, the heroes walk the road to it
+the next time the map comes up, and the map pans with them. Pan them off
+screen and a button brings you back to them. With every table restored,
+tapping the line at the top ("Something stirs beyond the fog…") pans to
+the tower.
+
 The land: Jake's old wood in the south-west (deep forest, the campfire
 clearing, one giant elder tree hung with lanterns, wisps between the
 trunks); farmland and the village of The Spreading on a river (cottages,
@@ -217,13 +223,15 @@ worlds" for the unused splashes; Chris hidden in the background.
 
 How it's built: `scripts/map/build_overworld.py` paints the land as pixel
 art and writes `assets/map/overworld.png`, `assets/map/heroes.png` and the
-node positions in `src/campaign/overworld.json`. app/campaign.tsx draws the
+node positions and the road between them (`walks`) in
+`src/campaign/overworld.json`. app/campaign.tsx draws the
 image larger than the screen, pans it both ways and lays live node markers
 over it. Each table's landmark is drawn by its own region painter in a
 small tile, which the script sets down wherever the land wants it. To add
 a node, write a painter for it, add it to `REGIONS` in ladder order, give
 it a place in `NODES`, `TILES`, `RESERVED` and `SCATTER_ON`, add it to
-`ROAD` and re-run the script (a test fails if the map and `PRESET_ORDER`
+`ROAD` (and its stretch to `ROUTE`, the way the heroes walk) and re-run the
+script (a test fails if the map and `PRESET_ORDER`
 disagree).
 
 ## Chris the Scribe — boss design notes
