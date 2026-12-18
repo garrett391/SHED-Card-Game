@@ -10,8 +10,9 @@ Writes:
                                  the campaign's ending cutscene
     src/campaign/overworld.json  map size, hero sprite size, each node's
                                  position and the road to it from the node
-                                 before, keyed by preset id; read by
-                                 app/campaign.tsx
+                                 before, keyed by preset id, and where the
+                                 things the app animates are (`life`); read
+                                 by app/campaign.tsx
 
 One continuous country with no sea around it: Jake's deep wood in the
 south-west, farmland and a river, a chapel hill, a volcano with Greg's keep
@@ -227,6 +228,17 @@ class Canvas:
                     self.set(x + i, y + j, key[ch])
 
 
+# ─── Things that move ────────────────────────────────────────────────────────
+# The painting is still; the app animates small things over it (smoke,
+# flames, wisps, glints on water). Painters note where those are as they go.
+LIFE: dict[str, list] = {'smoke': [], 'fires': [], 'wisps': []}
+
+
+def alive(cv: Canvas, kind: str, x: int, y: int, *more) -> None:
+    """Note something the app should animate, at this painter's (x, y)."""
+    LIFE[kind].append([(x + getattr(cv, 'ox', 0)) * SCALE, (y + getattr(cv, 'oy', 0)) * SCALE, *more])
+
+
 # ─── Props ───────────────────────────────────────────────────────────────────
 
 def tree(cv: Canvas, x: int, y: int, s: float = 1.0) -> None:
@@ -303,6 +315,7 @@ def house(cv: Canvas, x: int, y: int, w: int = 14, roof='roof', chimney: bool = 
         cv.outline_rect(cx - 1, y - rh - 3, 5, 6)
         for k, (ox, oy, r) in enumerate([(1, -6, 1.6), (3, -9, 2.0), (2, -13, 2.4)]):
             cv.blob([(cx + 1 + ox, y - rh - 3 + oy, r)], R['fog'], outline=None)
+        alive(cv, 'smoke', cx + 1, y - rh - 5, 1)
 
 
 def campfire(cv: Canvas, x: int, y: int) -> None:
@@ -312,6 +325,7 @@ def campfire(cv: Canvas, x: int, y: int) -> None:
         cv.set(x + i, y - 1 if abs(i) == 3 else y, R['wood'][2])
     cv.sprite(x - 2, y - 6, ['..a..', '.aba.', 'abcba', '.bcb.', '..b..'],
               {'a': R['lava'][1], 'b': R['lava'][3], 'c': R['lava'][4]})
+    alive(cv, 'fires', x, y - 5)
 
 
 def gravestone(cv: Canvas, x: int, y: int) -> None:
@@ -804,6 +818,7 @@ def torch(cv: Canvas, x: int, y: int) -> None:
     cv.rect(x, y - 7, 1, 8, R['wood'][0])
     cv.sprite(x - 1, y - 11, ['.a.', 'aba', '.c.'],
               {'a': R['lava'][2], 'b': R['lava'][4], 'c': R['wood'][2]})
+    alive(cv, 'fires', x, y - 11)
 
 
 def banner(cv: Canvas, x: int, y: int, ramp, mark=None) -> None:
@@ -1413,6 +1428,7 @@ def paint_volcano(cv: Canvas, rng: random.Random) -> None:
                 cv.glow(x, yy, 7, R['lava'][2], 0.35)
     for ox, oy, r in [(0, -4, 5), (5, -11, 6.5), (1, -20, 8), (9, -30, 9.5), (4, -42, 11)]:   # smoke
         cv.blob([(cx + ox, top + oy, r)], R['ash'], outline=None)
+    alive(cv, 'smoke', cx, top + 2, 3)
 
 
 # ─── Greg's machinery: the keep draws its power from the volcano ─────────────
@@ -1684,6 +1700,7 @@ def crystal(cv: Canvas, x: int, y: int, s: int = 1) -> None:
 def wisp(cv: Canvas, x: int, y: int) -> None:
     cv.glow(x, y, 6, (150, 240, 220), 0.55)
     cv.set(x, y, WHITE)
+    alive(cv, 'wisps', x, y)
 
 
 def great_tree(cv: Canvas, x: int, y: int) -> None:
@@ -1875,6 +1892,49 @@ SCATTER_ON = {
 }
 
 
+def pick(cv: Canvas, rng: random.Random, want, count: int, gap: int, box=None) -> list[list[int]]:
+    """Up to `count` pixels of the finished painting that `want(colour, x, y)`
+    accepts, no two within `gap` of each other; in map pixels."""
+    x0, y0, x1, y1 = box or (0, 0, MW, MH)
+    found = [(x, y) for y in range(y0, y1) for x in range(x0, x1) if want(cv.px[x, y], x, y)]
+    rng.shuffle(found)
+    out: list[tuple[int, int]] = []
+    for x, y in found:
+        if all(abs(x - a) >= gap or abs(y - b) >= gap for a, b in out):
+            out.append((x, y))
+            if len(out) == count:
+                break
+    return [[x * SCALE, y * SCALE] for x, y in sorted(out, key=lambda p: (p[1], p[0]))]
+
+
+def life(cv: Canvas, horizon: int, pool: tuple[int, int]) -> dict:
+    """Everything the app animates over the painting; see LIFE."""
+    rng = random.Random(7)          # its own, so the painting doesn't change with it
+
+    def watery(c, x, y):
+        blue = lambda c: c[2] > 170 and c[2] > c[0] + 70 and c[2] > c[1] + 30
+        return 2 < x < MW - 3 and 2 < y < MH - 3 and all(
+            blue(cv.px[x + i, y + j]) for i in (-2, 0, 2) for j in (-2, 0, 2))
+
+    molten = lambda c, x, y: c[0] > 200 and c[1] < 140 and c[2] < 60
+    star = lambda c, x, y: c in (WHITE, R['fog'][3]) and 0 < x < MW - 1 and all(
+        cv.px[x + i, y][2] < 130 for i in (-1, 1))
+    px_, py_ = pool
+    face = PLATEAU[4]
+    return {
+        # [x, y, size]: chimneys, and the volcano's crater (size 3)
+        'smoke': LIFE['smoke'],
+        'fires': LIFE['fires'],
+        'wisps': LIFE['wisps'],
+        'glints': pick(cv, rng, watery, 48, 9),
+        'embers': pick(cv, rng, molten, 18, 7, (390, 370, MW, 620)),
+        'stars': pick(cv, rng, star, 30, 6, (0, 0, MW, horizon)),
+        'waterfall': {'x': (px_ - 3) * SCALE, 'y': (py_ - face - 14) * SCALE,
+                      'width': 7 * SCALE, 'height': (face + 10) * SCALE},
+        'pixel': SCALE,
+    }
+
+
 def inside(box, x: int, y: int) -> bool:
     return box[0] <= x <= box[2] and box[1] <= y <= box[3]
 
@@ -2023,6 +2083,7 @@ def build() -> None:
     for pts in road:
         on_path.near(pts, 14)
     clouds(cv, rng, 46, 404, MW + 6, 226, 9, keep=lambda x, y: on_path(int(x), int(y)))
+    alive_things = life(cv, horizon, (pool_x, pool_y))
     for x, y in NODES.values():
         node_pad(cv, x, y)
 
@@ -2060,8 +2121,12 @@ def build() -> None:
         'nodes': placed,
         # The road from the table before, keyed by the table it reaches.
         'walks': {pid: f'@{pid}@' for pid in walks(road)},
+        # What moves on the map: the app animates these over the painting.
+        'life': {key: f'@{key}@' for key in alive_things},
     }
     text = json.dumps(meta, indent=2)
+    for key, value in alive_things.items():
+        text = text.replace(f'"@{key}@"', json.dumps(value, separators=(',', ':')))
     for pid, leg in walks(road).items():                    # one line per walk
         text = text.replace(f'"@{pid}@"', json.dumps(leg, separators=(',', ':')))
     (ROOT / 'src' / 'campaign' / 'overworld.json').write_text(text + '\n')

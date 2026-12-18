@@ -191,7 +191,8 @@ that you pan across. No sea round it: the map runs to its edges. The three
 heroes stand at the current node.
 
 When a table is won and the next unlocks, the heroes walk the road to it
-the next time the map comes up, and the map pans with them. Pan them off
+the next time the map comes up, and the map pans with them (where they
+last stood is saved, so this holds across closing the app). Pan them off
 screen and a button brings you back to them. With every table restored,
 tapping the line at the top ("Something stirs beyond the fog…") pans to
 the tower.
@@ -220,6 +221,13 @@ tables (the windmill, the mine, the foot of the waterfall, the marsh
 ruin): room for a secret or a future table. Ideas not decided: a secret
 area found by exploring or earned, perhaps holding "tables from other
 worlds" for the unused splashes; Chris hidden in the background.
+
+The painting is still, but small things move over it: smoke from the
+village chimneys and the volcano, the campfire and torches, the wisps in
+Jake's wood, glints on the river and lake, the waterfall, embers in the
+lava and stars that blink. The map script notes where each is (`life` in
+overworld.json) and `src/components/MapLife.tsx` animates a few pixels
+over them. Off when the device asks for reduced motion.
 
 How it's built: `scripts/map/build_overworld.py` paints the land as pixel
 art and writes `assets/map/overworld.png`, `assets/map/heroes.png` and the

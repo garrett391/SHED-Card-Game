@@ -11,7 +11,8 @@
  *
  * When a table has just been won, the heroes walk the road from it to the
  * next one and the map pans with them. Once you pan them off screen, a
- * button brings you back to them.
+ * button brings you back to them. Small things move on the painting
+ * (smoke, flames, water): see src/components/MapLife.tsx.
  *   - available: unlocked but off the frontier (gap-y progress data)
  *   - locked:    dark marker, 🔒, tagline replaced by an unlock hint
  *
@@ -24,6 +25,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Animated,
   Easing,
   Image,
@@ -37,6 +39,7 @@ import {
   View,
 } from 'react-native';
 import { theme } from '../src/components/theme';
+import MapLife from '../src/components/MapLife';
 import { ChevronRight, LocateFixed, Lock, Star, Trophy } from 'lucide-react-native';
 import { RULE_PRESETS, PRESET_ORDER } from '../src/campaign/presets';
 import { MAP_SCENES, DEFAULT_SCENE } from '../src/campaign/mapMeta';
@@ -63,10 +66,6 @@ const TOWER = OVERWORLD.tower;
 const WALKS = OVERWORLD.walks as Record<string, number[][]>;
 /** Map units the heroes cover in a second (about two phone widths in 3s). */
 const WALK_SPEED = 520;
-
-/** The node the heroes last stood on while the app has been open, so that
- *  when the frontier moves they can walk on from it. */
-let stoodAt: string | null = null;
 
 /** A walk as Animated ranges: how far along (0 to 1) each point is. */
 function walkRanges(leg: number[][]) {
@@ -150,8 +149,9 @@ export default function CampaignScreen() {
     useCallback(() => {
       const pos = NODE_POS[focusId];
       if (!width || !viewportH || !pos) return;
-      const from = stoodAt;
-      stoodAt = focusId;
+      // Where they were last seen standing (kept between launches).
+      const from = useCampaignStore.getState().heroesAt;
+      useCampaignStore.getState().setHeroesAt(focusId);
       const movedOn =
         !!from && !!leg && !!ranges &&
         PRESET_ORDER.indexOf(from) === PRESET_ORDER.indexOf(focusId) - 1;
@@ -181,6 +181,20 @@ export default function CampaignScreen() {
       };
     }, [focusId, width, viewportH, leg, ranges, walk, centreOn]),
   );
+
+  // The map's small animations run while it's the screen in front, unless
+  // the device asks for less motion.
+  const [inFront, setInFront] = useState(false);
+  const [lessMotion, setLessMotion] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setInFront(true);
+      return () => setInFront(false);
+    }, []),
+  );
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setLessMotion).catch(() => {});
+  }, []);
 
   // Where the heroes are drawn, in screen points on the map.
   const heroX = leg && ranges
@@ -266,6 +280,7 @@ export default function CampaignScreen() {
                 resizeMode="stretch"
                 accessibilityIgnoresInvertColors
               />
+              {!lessMotion && <MapLife k={k} running={inFront} />}
               {PRESET_ORDER.map((id, i) => {
                 const pos = NODE_POS[id];
                 if (!pos) return null; // not painted yet; see the map script

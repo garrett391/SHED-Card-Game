@@ -25,3 +25,17 @@ test('every node after the first has a road to walk from the one before', () => 
     expect(walk[walk.length - 1]).toEqual([nodes[id].x, nodes[id].y]);
   });
 });
+
+// src/components/MapLife.tsx animates these over the painting.
+test('the map says where its moving things are, all inside the painting', () => {
+  const { smoke, fires, wisps, glints, embers, stars } = OVERWORLD.life;
+  for (const points of [smoke, fires, wisps, glints, embers, stars]) {
+    expect(points.length).toBeGreaterThan(0);
+    for (const [x, y] of points) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThan(OVERWORLD.width);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y).toBeLessThan(OVERWORLD.height);
+    }
+  }
+});

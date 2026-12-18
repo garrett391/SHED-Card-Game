@@ -31,10 +31,14 @@ interface CampaignStore {
   /** Set when a completion unlocks a NEW preset; game-over shows a banner
    *  and clears it via acknowledgeUnlock. Not persisted. */
   lastUnlockedId: string | null;
+  /** The node the heroes were last seen standing on, on the map. When the
+   *  frontier has moved on from it, they walk there. Persisted. */
+  heroesAt: string | null;
 
   markCompleted: (presetId: string) => void;
   markCinematicSeen: (presetId: string) => void;
   acknowledgeUnlock: () => void;
+  setHeroesAt: (presetId: string) => void;
   resetProgress: () => void;
 }
 
@@ -53,6 +57,7 @@ export const useCampaignStore = create<CampaignStore>()(
       completed: {},
       seenCinematics: {},
       lastUnlockedId: null,
+      heroesAt: null,
 
       markCompleted: (presetId) => {
         const { completed } = get();
@@ -75,8 +80,10 @@ export const useCampaignStore = create<CampaignStore>()(
 
       acknowledgeUnlock: () => set({ lastUnlockedId: null }),
 
+      setHeroesAt: (presetId) => set({ heroesAt: presetId }),
+
       resetProgress: () =>
-        set({ completed: {}, seenCinematics: {}, lastUnlockedId: null }),
+        set({ completed: {}, seenCinematics: {}, lastUnlockedId: null, heroesAt: null }),
     }),
     {
       name: 'shed-campaign-v1',
@@ -84,6 +91,7 @@ export const useCampaignStore = create<CampaignStore>()(
       partialize: (s) => ({
         completed: s.completed,
         seenCinematics: s.seenCinematics,
+        heroesAt: s.heroesAt,
       }),
     },
   ),
