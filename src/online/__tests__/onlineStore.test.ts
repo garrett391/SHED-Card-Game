@@ -26,6 +26,9 @@ beforeEach(() => {
   unseed = seedRandom(11);
   defineGlobal('localStorage', memoryStorage());
   defineGlobal('sessionStorage', memoryStorage());
+  // No locks on seats, though newer versions of Node have them: those are
+  // tested with savedSeat.
+  defineGlobal('navigator', {});
   net = memoryTransport();
   setTransport(net.transport);
   useRecordStore.setState({ records: EMPTY_RECORDS });
