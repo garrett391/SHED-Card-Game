@@ -11,6 +11,8 @@ interface Props {
   isCurrent: boolean;
   /** Ephemeral table-talk line. New `nonce` restarts the animation. */
   bubble?: { text: string; nonce: number } | null;
+  /** A word beside their name, e.g. "away". */
+  note?: string;
 }
 
 /** A horizontal strip showing a player: name, hand count, face-up cards, face-down count. */
@@ -19,7 +21,7 @@ interface Props {
 const BUBBLE_HOLD_MS = 4000;
 export const BUBBLE_MS = 220 + BUBBLE_HOLD_MS + 450;
 
-export function OpponentStrip({ player, isCurrent, bubble }: Props) {
+export function OpponentStrip({ player, isCurrent, bubble, note }: Props) {
   const pulseAnim = useRef(new Animated.Value(1)).current;
   // Speech bubble: fade/slide in, hold, fade out. Runs per nonce so the same
   // character can speak twice in a row and still animate.
@@ -121,6 +123,7 @@ export function OpponentStrip({ player, isCurrent, bubble }: Props) {
               accessibilityLabel="Bot"
             />
           )}
+          {note && <Text style={styles.note}>{note}</Text>}
         </View>
         <Text style={styles.meta}>
           {player.hand.length} in hand · {player.faceDown.length} down
@@ -234,6 +237,7 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   name: { color: theme.color.textOnDark, fontWeight: '700', fontSize: 15, flexShrink: 1 },
   currentName: { color: theme.color.accent },
+  note: { color: theme.color.textMuted, fontSize: 11, fontStyle: 'italic' },
   meta: { color: theme.color.textMuted, fontSize: 11, marginTop: 2 },
   finishedRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   finished: { color: theme.color.accent, fontSize: 11, fontWeight: '700' },

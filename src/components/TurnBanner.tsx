@@ -12,6 +12,7 @@ export function TurnBanner({
   notice,
   selectedCount,
   onPlay,
+  action,
 }: {
   title: string;
   /** The last action, one line; omitted before anyone has played. */
@@ -22,6 +23,8 @@ export function TurnBanner({
   selectedCount: number;
   /** Shows the Play button. */
   onPlay?: () => void;
+  /** Something else to do, while there's no Play button. */
+  action?: { label: string; onPress: () => void };
 }) {
   const ready = selectedCount > 0;
   return (
@@ -46,6 +49,15 @@ export function TurnBanner({
           <Text style={[styles.playBtnText, !ready && styles.playBtnTextDim]}>
             {selectedCount > 1 ? `Play ${selectedCount}` : 'Play'}
           </Text>
+        </Pressable>
+      )}
+      {action && !onPlay && (
+        <Pressable
+          onPress={action.onPress}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.playBtn, styles.actionBtn, pressed && { opacity: 0.7 }]}
+        >
+          <Text style={styles.playBtnText}>{action.label}</Text>
         </Pressable>
       )}
     </View>
@@ -90,6 +102,7 @@ const styles = StyleSheet.create({
   playBtnDim: {
     backgroundColor: 'rgba(255,255,255,0.08)',
   },
+  actionBtn: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
   playBtnText: {
     color: '#fff',
     fontWeight: '700',

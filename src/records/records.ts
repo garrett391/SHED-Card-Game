@@ -9,6 +9,9 @@
  * The leaderboard counts by name, so pass-and-play friends who keep their
  * names from game to game each get a row, and so does every host you've
  * sat down with. A bot and a person with the same name are kept apart.
+ *
+ * On a shared device any human's win is a win for the book. Online, each
+ * player has a book of their own, so there it's only yours that count.
  */
 import { GameState, Player } from '../engine/types';
 
@@ -20,6 +23,8 @@ export interface RecordedPlayer {
   isBot: boolean;
   /** Cards still held when the game ended (0 for anyone who got out). */
   cardsLeft: number;
+  /** Online games: the player whose device this is. */
+  you?: true;
 }
 
 export interface GameRecord {
@@ -47,7 +52,7 @@ export interface Tally {
 export interface Records {
   /** Games with a human at the table. */
   games: number;
-  /** Of those, the ones a human won. */
+  /** Of those, the ones a human won (online: the ones you did). */
   wins: number;
   /** Longest run of human wins. */
   bestStreak: number;
@@ -71,10 +76,11 @@ export function tallyKey(p: { name: string; isBot: boolean }): string {
 
 const cardsLeft = (p: Player) => p.hand.length + p.faceUp.length + p.faceDown.length;
 
-/** What to keep of a finished game, or null if it isn't one to record. */
+/** What to keep of a finished game, or null if it isn't one to record.
+ *  `me`: the player on this device, at an online table. */
 export function summarizeGame(
   game: GameState,
-  opts: { turns: number; campaign: boolean; at: string },
+  opts: { turns: number; campaign: boolean; at: string; me?: number },
 ): GameRecord | null {
   if (game.phase !== 'gameOver' || game.winnerId === null) return null;
   if (!game.players.some((p) => !p.isBot)) return null;
@@ -91,7 +97,12 @@ export function summarizeGame(
     at: opts.at,
     table: game.ruleConfig.name,
     campaign: opts.campaign,
-    players: standings.map((p) => ({ name: p.name, isBot: p.isBot, cardsLeft: cardsLeft(p) })),
+    players: standings.map((p) => ({
+      name: p.name,
+      isBot: p.isBot,
+      cardsLeft: cardsLeft(p),
+      ...(p.id === opts.me ? { you: true as const } : {}),
+    })),
     shithead,
     turns: opts.turns,
   };
@@ -103,6 +114,8 @@ export function summarizeGame(
  */
 export function recordGame(records: Records, record: GameRecord, streak: number): Records {
   const winner = record.players[0];
+  const online = record.players.some((p) => p.you);
+  const won = online ? !!winner.you : !winner.isBot;
   const tallies = { ...records.tallies };
   // Two seats with the same name (two "Bot"s, say) count as one player.
   const seen = new Set<string>();
@@ -119,7 +132,7 @@ export function recordGame(records: Records, record: GameRecord, streak: number)
   }
   return {
     games: records.games + 1,
-    wins: records.wins + (winner.isBot ? 0 : 1),
+    wins: records.wins + (won ? 1 : 0),
     bestStreak: Math.max(records.bestStreak, streak),
     tallies,
     recent: [record, ...records.recent].slice(0, RECENT_LIMIT),
@@ -143,13 +156,13 @@ export function leaderboard(records: Records): Tally[] {
 }
 
 /**
- * One line for a game in the history. With a single human at the table it
- * speaks to them; otherwise it names the winner.
+ * One line for a game in the history. Online, or with a single human at
+ * the table, it speaks to you; otherwise it names the winner.
  */
 export function resultLine(record: GameRecord): { text: string; tone: 'won' | 'lost' | 'plain' } {
   const winner = record.players[0];
   const humans = record.players.filter((p) => !p.isBot);
-  const you = humans.length === 1 ? humans[0] : null;
+  const you = record.players.find((p) => p.you) ?? (humans.length === 1 ? humans[0] : null);
   if (!you) return { text: `${winner.name} won`, tone: 'plain' };
   if (you === winner) return { text: 'You won', tone: 'won' };
   if (you.cardsLeft === 0) return { text: `${winner.name} won · you got out`, tone: 'plain' };

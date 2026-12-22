@@ -17,18 +17,10 @@ import { GameEvent, GameState, PlayerConfig, RuleConfig } from '../engine/types'
 import { DEFAULT_RULES } from '../engine/rules';
 import * as engine from '../engine/engine';
 import { decideBotSwaps } from '../ai/bot';
-import {
-  AchievementId,
-  gameOverAchievements,
-  GameStats,
-  newGameStats,
-  trackAction,
-} from '../achievements/achievements';
+import { toggleCard, toggleRank } from '../table/selection';
+import { AchievementId, GameStats, newGameStats, trackAction } from '../achievements/achievements';
 import { useAchievementStore } from './achievementStore';
-import { useCampaignStore } from './campaignStore';
-import { useRecordStore } from './recordStore';
-import { summarizeGame } from '../records/records';
-import { PRESET_ORDER } from '../campaign/presets';
+import { finishGame } from './finishGame';
 
 interface GameStore {
   game: GameState | null;
@@ -144,50 +136,18 @@ export const useGameStore = create<GameStore>()(
     }),
 
   toggleSelect: (id) =>
-    set((s) => {
-      // Only allow selecting cards of one rank at a time (multi-play rule).
-      const game = s.game;
-      if (!game) return s;
-      const current = game.players[game.currentPlayerIndex];
-      const card =
-        current.hand.find((c) => c.id === id) ??
-        current.faceUp.find((c) => c.id === id);
-      if (!card) return s;
-
-      if (s.selectedCardIds.includes(id)) {
-        return { selectedCardIds: s.selectedCardIds.filter((x) => x !== id) };
-      }
-      // If we already have selections, they must match the new card's rank.
-      if (s.selectedCardIds.length > 0) {
-        const firstId = s.selectedCardIds[0];
-        const firstCard =
-          current.hand.find((c) => c.id === firstId) ??
-          current.faceUp.find((c) => c.id === firstId);
-        if (firstCard && firstCard.rank !== card.rank) {
-          // Replace selection with new rank instead of mixing.
-          return { selectedCardIds: [id] };
-        }
-      }
-      return { selectedCardIds: [...s.selectedCardIds, id] };
-    }),
+    set((s) =>
+      s.game
+        ? { selectedCardIds: toggleCard(s.game.players[s.game.currentPlayerIndex], s.selectedCardIds, id) }
+        : s,
+    ),
 
   selectRank: (id) =>
-    set((s) => {
-      const game = s.game;
-      if (!game) return s;
-      const current = game.players[game.currentPlayerIndex];
-      const source = engine.getPlaySource(current);
-      // Face-down cards are flipped blind, one at a time: no sets there.
-      if (source !== 'hand' && source !== 'faceUp') return s;
-      const cards = source === 'hand' ? current.hand : current.faceUp;
-      const card = cards.find((c) => c.id === id);
-      if (!card) return s;
-      const rankIds = cards.filter((c) => c.rank === card.rank).map((c) => c.id);
-      const allSelected =
-        s.selectedCardIds.length === rankIds.length &&
-        rankIds.every((x) => s.selectedCardIds.includes(x));
-      return { selectedCardIds: allSelected ? [] : rankIds };
-    }),
+    set((s) =>
+      s.game
+        ? { selectedCardIds: toggleRank(s.game.players[s.game.currentPlayerIndex], s.selectedCardIds, id) }
+        : s,
+    ),
 
   clearSelection: () => set({ selectedCardIds: [] }),
 
@@ -284,9 +244,9 @@ export function useGameHydrated(): boolean {
 
 /**
  * Run one engine action through achievement tracking: in-game feats on
- * every action, plus wins, streaks and the campaign when the game ends.
- * Unlocks are saved to achievementStore, and a finished game goes in the
- * record book (recordStore); returns the store fields to set.
+ * every action, plus wins, streaks and the campaign when the game ends
+ * (finishGame, which also writes the record book). Unlocks are saved to
+ * achievementStore; returns the store fields to set.
  */
 function achievementsFor(
   store: Pick<GameStore, 'stats' | 'earnedThisGame' | 'campaignPresetId'>,
@@ -296,33 +256,9 @@ function achievementsFor(
   const stats = store.stats ?? newGameStats(prev.players.length);
   const t = trackAction(prev, r.events, r.state, stats);
   const ids = [...t.earned];
-  const ach = useAchievementStore.getState();
   if (r.state.phase === 'gameOver' && prev.phase !== 'gameOver') {
-    const campaignId = store.campaignPresetId;
-    const result = gameOverAchievements(r.state, t.stats, {
-      streak: ach.streak,
-      campaign: campaignId
-        ? {
-            presetId: campaignId,
-            completed: useCampaignStore.getState().completed,
-            order: PRESET_ORDER,
-            losses: ach.campaignLosses,
-          }
-        : null,
-    });
-    ids.push(...result.earned);
-    if (result.humanPlayed) {
-      ach.recordResult(result.humanWon, !!campaignId);
-      const record = summarizeGame(r.state, {
-        turns: t.stats.turns,
-        campaign: !!campaignId,
-        at: new Date().toISOString(),
-      });
-      if (record) {
-        useRecordStore.getState().add(record, result.humanWon ? ach.streak + 1 : 0);
-      }
-    }
+    ids.push(...finishGame(r.state, t.stats, { campaignId: store.campaignPresetId }));
   }
-  const fresh = ach.unlock(ids);
+  const fresh = useAchievementStore.getState().unlock(ids);
   return { stats: t.stats, earnedThisGame: [...store.earnedThisGame, ...fresh] };
 }

@@ -5,7 +5,8 @@
  * through `trackAction` (in-game feats) and the end of each game through
  * `gameOverAchievements` (wins, streaks, the campaign); achievementStore
  * keeps what's been unlocked. Earned in campaign and free play alike, by
- * human players only.
+ * human players only; at an online table, only by the player on this device
+ * (`me`), since everyone else there has a record of their own.
  *
  * Most of the list came from Jake the Elder himself (the real one), plus
  * Erich's Bomb Technician and his ideas for streaks and a flawless campaign.
@@ -107,17 +108,20 @@ const human = (p: Player | undefined) => !!p && !p.isBot;
 /**
  * Feed one engine action through. `prev` is the state the action was taken
  * on, `next` the result. Returns updated stats and any achievements a human
- * earned with this action. Rejected plays (no state change) earn nothing.
+ * earned with this action (only `me`, online). Rejected plays (no state
+ * change) earn nothing.
  */
 export function trackAction(
   prev: GameState,
   events: GameEvent[],
   next: GameState,
   stats: GameStats,
+  me?: number,
 ): { stats: GameStats; earned: AchievementId[] } {
   if (next === prev) return { stats, earned: [] };
   const actor = prev.currentPlayerIndex;
   const p = prev.players[actor];
+  const counts = me === undefined ? human(p) : actor === me;
   const cfg = prev.players[actor]?.rules ?? prev.ruleConfig;
   const earned: AchievementId[] = [];
   const s: GameStats = {
@@ -141,7 +145,7 @@ export function trackAction(
     // Bomb Technician: your one face-up card is a 10, a 7 is on the pile,
     // and you're forced to take it.
     if (
-      human(p) &&
+      counts &&
       source === 'faceUp' &&
       p.faceUp.length === 1 &&
       p.faceUp[0].rank === cfg.burnRank &&
@@ -157,7 +161,7 @@ export function trackAction(
     const rank = played.cards[0].rank;
     const n = played.cards.length;
     if (rank === cfg.transparentRank) s.eightsPlayed[actor] += n;
-    if (human(p)) {
+    if (counts) {
       if (rank === cfg.lowerThanRank && topBefore?.rank === cfg.lowerThanRank) earned.push('uno-reverse');
       if (rank === cfg.burnRank && n === 2) earned.push('big-bomb');
       if (rank === cfg.burnRank && n >= 3) earned.push('tactical-nuke');
@@ -196,7 +200,7 @@ export interface GameOverResult {
   earned: AchievementId[];
   /** Did any human play? Games with no human don't touch the streak. */
   humanPlayed: boolean;
-  /** Did a human win? */
+  /** Did a human win? Online: did the player on this device? */
   humanWon: boolean;
 }
 
@@ -204,10 +208,12 @@ export function gameOverAchievements(
   state: GameState,
   stats: GameStats,
   ctx: GameOverContext,
+  me?: number,
 ): GameOverResult {
   const humanPlayed = state.players.some((p) => !p.isBot);
   const winner = state.winnerId;
-  const humanWon = winner !== null && human(state.players[winner]);
+  const humanWon =
+    winner !== null && (me === undefined ? human(state.players[winner]) : winner === me);
   const earned: AchievementId[] = [];
   if (!humanPlayed) return { earned, humanPlayed, humanWon };
 

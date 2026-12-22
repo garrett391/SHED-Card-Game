@@ -164,3 +164,12 @@ export function flipOutcome(events: readonly GameEvent[]): { card: Card; success
   if (played && played.type === 'cardsPlayed') return { card: played.cards[0], success: true };
   return null;
 }
+
+/** The sound a turn makes. An action emits cardsPlayed OR pileTakenUp, never
+ *  both (a failed flip emits faceDownFlipFailed + pileTakenUp); pickup is
+ *  checked first as the salient moment just in case that ever changes. */
+export function soundOf(events: readonly GameEvent[]): 'cardPickup' | 'cardPlace' | null {
+  if (events.some((e) => e.type === 'pileTakenUp')) return 'cardPickup';
+  if (events.some((e) => e.type === 'cardsPlayed')) return 'cardPlace';
+  return null;
+}

@@ -60,6 +60,13 @@ describe('summarizeGame', () => {
     expect(r.shithead).toBe('Erich');
   });
 
+  test('an online game knows which player is you', () => {
+    const g = finished([{ name: 'Nick', isBot: false }, { name: 'Erich', isBot: false }], 0);
+    const r = summarizeGame(g, { ...opts, me: 1 })!;
+    expect(r.players.map((p) => [p.name, p.you])).toEqual([['Nick', undefined], ['Erich', true]]);
+    expect(summarizeGame(g, opts)!.players.some((p) => 'you' in p)).toBe(false);
+  });
+
   test('bots alone and unfinished games are left out', () => {
     const bots = finished([{ name: 'A', isBot: true }, { name: 'B', isBot: true }], 0);
     expect(summarizeGame(bots, opts)).toBeNull();
@@ -84,6 +91,19 @@ describe('recordGame', () => {
     const r = recordGame(EMPTY_RECORDS, rec([['Jake', false, 0], ['Jake', true, 3]]), 1);
     expect(r.tallies['human:Jake']).toMatchObject({ games: 1, wins: 1 });
     expect(r.tallies['bot:Jake']).toMatchObject({ games: 1, wins: 0 });
+  });
+
+  test('online, only your own wins are wins for the book', () => {
+    const online = (winner: string, loser: string, you: string) => {
+      const r = rec([[winner, false, 0], [loser, false, 3]]);
+      return { ...r, players: r.players.map((p) => (p.name === you ? { ...p, you: true as const } : p)) };
+    };
+    let r = recordGame(EMPTY_RECORDS, online('Nick', 'Erich', 'Erich'), 0);
+    expect(r).toMatchObject({ games: 1, wins: 0, bestStreak: 0 });
+    r = recordGame(r, online('Erich', 'Nick', 'Erich'), 1);
+    expect(r).toMatchObject({ games: 2, wins: 1, bestStreak: 1 });
+    // The leaderboard still counts everybody.
+    expect(r.tallies['human:Nick']).toMatchObject({ games: 2, wins: 1 });
   });
 
   test('two seats with one name count once', () => {
@@ -132,6 +152,17 @@ describe('resultLine', () => {
     expect(
       resultLine(rec([['Greg', true, 0], ['Garrett', false, 0], ['Jake', true, 6]], { shithead: 'Jake' })),
     ).toEqual({ text: 'Greg won · you got out', tone: 'plain' });
+  });
+
+  test('speaks to you at an online table full of people', () => {
+    const online = (players: [string, boolean, number][]) => {
+      const r = rec(players);
+      return { ...r, players: r.players.map((p) => (p.name === 'Erich' ? { ...p, you: true as const } : p)) };
+    };
+    expect(resultLine(online([['Erich', false, 0], ['Nick', false, 4]]))).toEqual({ text: 'You won', tone: 'won' });
+    expect(resultLine(online([['Nick', false, 0], ['Erich', false, 4]]))).toEqual({
+      text: 'Nick won · you held 4 cards', tone: 'lost',
+    });
   });
 
   test('names the winner at a pass-and-play table', () => {

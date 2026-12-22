@@ -5,11 +5,21 @@
  *
  * Campaign and Free play are the two big choices; Records, Achievements
  * (Feats, to fit a tile), Tutorial and Rules sit in a row beneath. A game
- * in progress goes on top as Resume.
+ * in progress goes on top as Resume, and an online table you're at above
+ * that. Playing online takes a browser, so the apps don't offer it.
  */
 import { useRouter } from 'expo-router';
 import { ReactNode } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import Constants from 'expo-constants';
@@ -22,6 +32,7 @@ import {
   ScrollText,
   Spade,
   Trophy,
+  Users,
 } from 'lucide-react-native';
 import { theme } from '../src/components/theme';
 import { useGameStore } from '../src/store/gameStore';
@@ -30,21 +41,30 @@ import { useProfileStore } from '../src/store/profileStore';
 import { HomeScene, homeScene } from '../src/campaign/homeScenes';
 import { restoreTable } from '../src/campaign/lastTable';
 import { PRESET_ORDER, RULE_PRESETS } from '../src/campaign/presets';
+import { useMyTable } from '../src/online/hooks';
 
 const CREAM = '#f6e7c1';
 const INK = '#20140a';
-/** How far the art fades into the scene's dark above the menu. */
+/** How far the art fades into the scene's dark above the menu, where there's
+ *  room between it and the title. */
 const FADE = 150;
+/** The screen's height without the art between the title and the menu. */
+const MENU_AND_TITLE = 512;
 
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  // On a short screen the menu comes up over the art, to stay in view.
+  const artGap = Math.max(80, Math.min(170, height - insets.top - insets.bottom - MENU_AND_TITLE));
+  const fade = Math.min(FADE, artGap);
   // A game left unfinished (or cut off by a refresh) waits here. Dealing a
   // new one replaces it, so the other buttons leave it alone until then.
   const saved = useGameStore((s) => s.game);
   const savedTurn = saved && saved.phase === 'playing'
     ? saved.players[saved.currentPlayerIndex]
     : null;
+  const online = useMyTable();
   const completed = useCampaignStore((s) => s.completed);
   const pinned = useProfileStore((s) => s.homeScene);
   const lastTable = useProfileStore((s) => s.lastTable);
@@ -79,18 +99,40 @@ export default function HomeScreen() {
         <Fade id="top" color={scene.base} stops={[[0, 0.88], [0.6, 0.6], [1, 0]]} style={styles.topFade} />
 
         <ScrollView contentContainerStyle={styles.scroll}>
-          <View style={[styles.hero, { paddingTop: insets.top + 52 }]}>
+          <View style={[styles.hero, { paddingTop: insets.top + 52, paddingBottom: artGap }]}>
             <Text style={[styles.title, { textShadowColor: scene.accent }]}>SHED</Text>
           </View>
 
           <View>
-            <Fade id="menu" color={scene.base} stops={[[0, 0], [0.7, 0.85], [1, 1]]} style={styles.menuFade} />
+            <Fade
+              id="menu"
+              color={scene.base}
+              stops={[[0, 0], [0.7, 0.85], [1, 1]]}
+              style={[styles.menuFade, { top: -fade, height: fade }]}
+            />
             <View style={[styles.menu, { backgroundColor: scene.base }]}>
-              {saved && (
+              {online && (
                 <BigButton
                   scene={scene}
                   primary
-                  icon={<Play size={24} color={INK} fill={INK} strokeWidth={2} />}
+                  icon={<Users size={24} color={INK} strokeWidth={2.5} />}
+                  title="Back to your table"
+                  note={`Online · ${online.code}${online.hosting ? " · you're hosting" : ''}`}
+                  onPress={() => router.push('/online')}
+                />
+              )}
+              {saved && (
+                <BigButton
+                  scene={scene}
+                  primary={!online}
+                  icon={
+                    <Play
+                      size={24}
+                      color={online ? scene.accent : INK}
+                      fill={online ? scene.accent : INK}
+                      strokeWidth={2}
+                    />
+                  }
                   title={saved.phase === 'gameOver' ? 'See results' : 'Resume game'}
                   note={`${saved.ruleConfig.name} · ${saved.players.length} players${
                     savedTurn ? ` · ${savedTurn.name}'s turn` : ''
@@ -100,9 +142,9 @@ export default function HomeScreen() {
               )}
               <BigButton
                 scene={scene}
-                primary={!saved}
+                primary={!saved && !online}
                 western
-                icon={<MapIcon size={26} color={saved ? scene.accent : INK} strokeWidth={2} />}
+                icon={<MapIcon size={26} color={saved || online ? scene.accent : INK} strokeWidth={2} />}
                 title="Campaign"
                 note={campaignNote}
                 onPress={() => router.push('/campaign')}
@@ -114,6 +156,15 @@ export default function HomeScreen() {
                 note={freePlayNote}
                 onPress={() => router.push('/setup')}
               />
+              {Platform.OS === 'web' && !online && (
+                <BigButton
+                  scene={scene}
+                  icon={<Users size={26} color={scene.accent} strokeWidth={2} />}
+                  title="Play online"
+                  note="Friends join from their own phones"
+                  onPress={() => router.push('/online')}
+                />
+              )}
 
               <View style={styles.tiles}>
                 <Tile scene={scene} label="Records" onPress={() => router.push('/records')}>
@@ -273,7 +324,7 @@ const styles = StyleSheet.create({
   // Fills the screen when there's room (the menu sits at the bottom, the
   // art shows between); scrolls on short screens.
   scroll: { flexGrow: 1, justifyContent: 'space-between' },
-  hero: { alignItems: 'center', paddingBottom: 170 },
+  hero: { alignItems: 'center' },
   title: {
     color: CREAM,
     fontFamily: theme.font.western,
@@ -283,7 +334,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 24,
     textShadowOffset: { width: 0, height: 0 },
   },
-  menuFade: { position: 'absolute', top: -FADE, left: 0, right: 0, height: FADE },
+  menuFade: { position: 'absolute', left: 0, right: 0 },
   menu: { paddingHorizontal: 20, gap: 12 },
   big: {
     flexDirection: 'row',

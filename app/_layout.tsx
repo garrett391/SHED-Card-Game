@@ -12,6 +12,8 @@ import { preloadSfx, setSfxMuted } from '../src/audio/sfx';
 import { useProfileStore } from '../src/store/profileStore';
 import { useCampaignStore } from '../src/store/campaignStore';
 import { FOLLOW_CAMPAIGN, homeScene, unlockedScenes } from '../src/campaign/homeScenes';
+import { useOnlineStore } from '../src/online/onlineStore';
+import { useConfirm } from '../src/table/useConfirm';
 
 // ---------------------------------------------------------------------------
 // SettingsButton  (lives in the header of every screen)
@@ -91,6 +93,20 @@ function SettingsSheet({ visible, onClose }: SettingsSheetProps) {
   const router = useRouter();
   const pathname = usePathname();
   const atTable = pathname === '/game' || pathname === '/swap';
+  // At an online table it's a real goodbye: a bot plays on with your cards,
+  // or if it's your table, the game ends for everybody. That one asks twice.
+  const atOnlineTable = useOnlineStore((s) => s.status !== 'off') && pathname === '/online';
+  const hosting = useOnlineStore((s) => s.hosting);
+  const inGame = useOnlineStore((s) => !!s.room?.playing && s.room.seats[s.room.you].player !== null);
+  const goHome = () => {
+    onClose();
+    router.replace('/');
+  };
+  const leaveOnline = () => {
+    useOnlineStore.getState().leave();
+    goHome();
+  };
+  const closeTable = useConfirm(leaveOnline);
 
   return (
     <Modal
@@ -234,26 +250,41 @@ function SettingsSheet({ visible, onClose }: SettingsSheetProps) {
             })}
           </ScrollView>
 
-          {atTable && (
-            <Pressable
-              onPress={() => {
-                onClose();
-                router.replace('/');
-              }}
-              style={styles.leaveRow}
-              accessibilityRole="button"
-              accessibilityLabel="Leave table"
-            >
-              <View style={styles.stationIcon}>
-                <LogOut size={18} color={theme.color.textOnDark} strokeWidth={2} />
-              </View>
-              <Text style={styles.sfxLabel}>Leave table</Text>
-              <Text style={styles.sfxState}>Game is saved</Text>
-            </Pressable>
-          )}
+          {atTable && <LeaveRow label="Leave table" note="Game is saved" onPress={goHome} />}
+          {atOnlineTable &&
+            (hosting ? (
+              <LeaveRow
+                label={closeTable.armed ? 'Tap again to close' : 'Close table'}
+                note={closeTable.armed ? '' : 'For everyone'}
+                onPress={closeTable.press}
+              />
+            ) : (
+              <LeaveRow
+                label="Leave table"
+                note={inGame ? 'A bot plays on' : ''}
+                onPress={leaveOnline}
+              />
+            ))}
         </Pressable>
       </Pressable>
     </Modal>
+  );
+}
+
+function LeaveRow({ label, note, onPress }: { label: string; note: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={styles.leaveRow}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      <View style={styles.stationIcon}>
+        <LogOut size={18} color={theme.color.textOnDark} strokeWidth={2} />
+      </View>
+      <Text style={styles.sfxLabel}>{label}</Text>
+      <Text style={styles.sfxState}>{note}</Text>
+    </Pressable>
   );
 }
 
@@ -330,6 +361,7 @@ export default function RootLayout() {
           name="game-over"
           options={{ title: 'Game over', headerBackVisible: false, headerLeft: () => null }}
         />
+        <Stack.Screen name="online" options={{ title: 'Play online' }} />
         <Stack.Screen name="rules" options={{ title: 'Rules', presentation: 'modal' }} />
         <Stack.Screen name="achievements" options={{ title: 'Achievements' }} />
         <Stack.Screen name="records" options={{ title: 'Records' }} />

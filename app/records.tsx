@@ -4,13 +4,12 @@
  * then the most recent games. Filled in as games finish; see
  * src/records/records.ts for what counts.
  */
-import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Bot, Trophy } from 'lucide-react-native';
 import { theme } from '../src/components/theme';
 import { characterByName } from '../src/campaign/characters';
 import { useRecordStore } from '../src/store/recordStore';
-import { useAutoClear } from '../src/table/useAutoClear';
+import { useConfirm } from '../src/table/useConfirm';
 import {
   GameRecord,
   leaderboard,
@@ -27,10 +26,7 @@ const LINE = '#2b5a49';
 
 export default function RecordsScreen() {
   const records = useRecordStore((s) => s.records);
-  const clear = useRecordStore((s) => s.clear);
-  // Clearing takes a second tap; the first one arms it for a few seconds.
-  const [armed, setArmed] = useState(false);
-  useAutoClear(armed, () => setArmed(false), 4000);
+  const { armed, press: clear } = useConfirm(useRecordStore((s) => s.clear));
 
   if (records.games === 0) {
     return (
@@ -81,14 +77,7 @@ export default function RecordsScreen() {
       </View>
 
       <Pressable
-        onPress={() => {
-          if (armed) {
-            clear();
-            setArmed(false);
-          } else {
-            setArmed(true);
-          }
-        }}
+        onPress={clear}
         accessibilityRole="button"
         style={({ pressed }) => [styles.clear, armed && styles.clearArmed, pressed && { opacity: 0.75 }]}
       >
@@ -137,6 +126,7 @@ function BoardRow({ place, tally, last }: { place: number; tally: Tally; last: b
 function GameRow({ record }: { record: GameRecord }) {
   const result = resultLine(record);
   const others = record.players.length - 1;
+  const online = record.players.some((p) => p.you);
   return (
     <View style={styles.game}>
       <View style={styles.gameTop}>
@@ -156,7 +146,7 @@ function GameRow({ record }: { record: GameRecord }) {
         </Text>
       </View>
       <Text style={styles.gameMeta}>
-        {record.campaign ? 'Campaign' : 'Free play'} · {record.players.length} players ·{' '}
+        {record.campaign ? 'Campaign' : online ? 'Online' : 'Free play'} · {record.players.length} players ·{' '}
         {record.turns} turn{record.turns === 1 ? '' : 's'}
         {record.shithead && others > 1 ? ` · Shithead: ${record.shithead}` : ''}
       </Text>

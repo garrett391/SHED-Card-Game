@@ -43,7 +43,11 @@ jobs:
       # The export is a single-page app with one index.html. Pages serves
       # 404.html for any unknown path, so a copy of the app there lets a
       # refresh or shared link on /game boot the app and route client-side.
-      - run: cp dist/index.html dist/404.html
+      # /online has a copy of its own: its links are sent to friends, and
+      # shouldn't come with a 404.
+      - run: |
+          cp dist/index.html dist/404.html
+          cp dist/index.html dist/online.html
 
       - uses: actions/upload-pages-artifact@v5
         with:

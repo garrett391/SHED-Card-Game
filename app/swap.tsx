@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../src/components/Button';
-import { PlayingCard } from '../src/components/PlayingCard';
+import { SwapRows } from '../src/components/SwapRows';
 import { VariantBadge } from '../src/components/VariantBadge';
 import { theme } from '../src/components/theme';
 import { useGameHydrated, useGameStore } from '../src/store/gameStore';
@@ -27,10 +27,6 @@ export default function SwapScreen() {
   // Index of the player we're currently letting swap. We auto-advance past
   // bots so the UI only ever shows humans this screen.
   const [activeIdx, setActiveIdx] = useState(0);
-
-  // pair-up state: a hand card waiting for a face-up partner (or vice-versa)
-  const [pendingHandId, setPendingHandId] = useState<string | null>(null);
-  const [pendingFaceUpId, setPendingFaceUpId] = useState<string | null>(null);
 
   // Bail out if there's no game, once the saved one has had time to load.
   const hydrated = useGameHydrated();
@@ -90,6 +86,12 @@ export default function SwapScreen() {
     );
   }
 
+  const done = () => {
+    finishSwap(activeIdx);
+    setActiveIdx(activeIdx + 1);
+    hideHand();
+  };
+
   // Show "pass device" gate until current human taps to reveal.
   // Skip for solo human vs bots — no one to hide cards from.
   if (!handRevealed && humanCount > 1) {
@@ -106,56 +108,18 @@ export default function SwapScreen() {
           <Button
             title="Skip swap"
             variant="ghost"
-            onPress={() => {
-              setPendingHandId(null);
-              setPendingFaceUpId(null);
-              finishSwap(activeIdx);
-              setActiveIdx(activeIdx + 1);
-              hideHand();
-            }}
+            onPress={done}
           />
         </View>
       </View>
     );
   }
 
-  // Confirm a swap once both sides are picked.
-  const tryCommit = (handId: string | null, faceUpId: string | null) => {
-    if (handId && faceUpId) {
-      swap(activeIdx, handId, faceUpId);
-      setPendingHandId(null);
-      setPendingFaceUpId(null);
-    }
-  };
-
-  const onHandTap = (id: string) => {
-    const next = pendingHandId === id ? null : id;
-    setPendingHandId(next);
-    tryCommit(next, pendingFaceUpId);
-  };
-
-  const onFaceUpTap = (id: string) => {
-    const next = pendingFaceUpId === id ? null : id;
-    setPendingFaceUpId(next);
-    tryCommit(pendingHandId, next);
-  };
-
-  const done = () => {
-    setPendingHandId(null);
-    setPendingFaceUpId(null);
-    finishSwap(activeIdx);
-    setActiveIdx(activeIdx + 1);
-    hideHand();
-  };
-
   // Who swaps after this player, if anyone: only another human gets a
   // turn here (bots swap off-screen), so on your own it's straight to
   // the game.
   const nextHuman = game.players.find((p, i) => i > activeIdx && !p.isBot);
 
-  // Sized so all three rows and the Done button fit a phone screen: the
-  // two rows you trade between must be visible together. The face-down
-  // cards are only a reminder, so they're drawn small.
   return (
     <View style={styles.screen}>
     <ScrollView contentContainerStyle={styles.swapContent}>
@@ -166,37 +130,11 @@ export default function SwapScreen() {
         chance before play begins.
       </Text>
 
-      <Text style={styles.section}>Face-up (mid-game)</Text>
-      <View style={styles.row}>
-        {activePlayer.faceUp.map((c) => (
-          <PlayingCard
-            key={c.id}
-            card={c}
-            selected={pendingFaceUpId === c.id}
-            onPress={() => onFaceUpTap(c.id)}
-          />
-        ))}
-      </View>
-
-      <Text style={styles.section}>Face-down (late game)</Text>
-      <View style={styles.row}>
-        {activePlayer.faceDown.map((c) => (
-          <PlayingCard key={c.id} faceDown small />
-        ))}
-      </View>
-
-      <Text style={styles.section}>{activePlayer.name}'s hand</Text>
-      <View style={styles.row}>
-        {activePlayer.hand.map((c) => (
-          <PlayingCard
-            key={c.id}
-            card={c}
-            selected={pendingHandId === c.id}
-            onPress={() => onHandTap(c.id)}
-          />
-        ))}
-      </View>
-
+      <SwapRows
+        key={activeIdx}
+        player={activePlayer}
+        onSwap={(handId, faceUpId) => swap(activeIdx, handId, faceUpId)}
+      />
     </ScrollView>
     <View style={styles.footer}>
       <Button
@@ -250,19 +188,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: 'center',
     marginBottom: 4,
-  },
-  section: {
-    color: theme.color.textOnDark,
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 10,
-    marginBottom: 2,
-  },
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingTop: 16, // room for selected card lift
-    paddingBottom: 4,
   },
   footer: {
     paddingHorizontal: theme.space.lg,

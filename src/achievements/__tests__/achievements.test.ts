@@ -137,4 +137,43 @@ describe('achievements', () => {
         .toEqual(['keeper']);
     });
   });
+
+  // Everyone at an online table is human, and each has a device of their own.
+  describe('at an online table, only your own feats are yours', () => {
+    const seven = () => game({
+      players: [player({ hand: [card(7, '♥', 'h7'), card(9)] }), player({ hand: [card(4)] })],
+      pile: [card(7)],
+    });
+    const track = (s: GameState, me: number) => {
+      const r = playCards(s, s.currentPlayerIndex, ['h7']);
+      return trackAction(s, r.events, r.state, newGameStats(2), me);
+    };
+
+    test('during the game', () => {
+      expect(track(seven(), 0).earned).toEqual(['uno-reverse']);
+      const theirs = track(seven(), 1);
+      expect(theirs.earned).toEqual([]);
+      expect(theirs.stats.turns).toBe(1); // it still counts towards the game's numbers
+    });
+
+    test('a pickup that would make somebody else a Bomb Technician', () => {
+      const s = game({
+        players: [player({ faceUp: [card(10, '♥', 't')], faceDown: [card(3)] }), player({ hand: [card(4)] })],
+        pile: [card(7)],
+      });
+      const r = pickupPile(s, 0);
+      expect(trackAction(s, r.events, r.state, newGameStats(2), 0).earned).toEqual(['bomb-technician']);
+      expect(trackAction(s, r.events, r.state, newGameStats(2), 1).earned).toEqual([]);
+    });
+
+    test('at the end', () => {
+      const over = { ...game({ players: [player(), player()] }), phase: 'gameOver' as const, winnerId: 1 };
+      const stats = { ...newGameStats(2), pickups: [0, 3], firstPickupBy: 1 };
+      const ctx = { streak: 2, campaign: null };
+      expect(gameOverAchievements(over, stats, ctx, 0)).toEqual({ earned: [], humanPlayed: true, humanWon: false });
+      expect(gameOverAchievements(over, stats, ctx, 1)).toEqual({
+        earned: ['novice-duelist', 'master-duelist', 'hat-trick'], humanPlayed: true, humanWon: true,
+      });
+    });
+  });
 });

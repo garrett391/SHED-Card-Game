@@ -18,7 +18,7 @@ import { SeatedStickUp, stickUpFrom } from './stickUp';
 
 export interface BotTurn {
   display: ActionDisplay;
-  /** The caption above the pile, with the character's emoji if they have one. */
+  /** The caption above the pile (see turnCaption). */
   caption: string;
   /** The bot's in-character line, shown as table talk once its turn clears. */
   quip?: string;
@@ -37,37 +37,57 @@ export function describeBotTurn(
   cfg: RuleConfig,
 ): BotTurn {
   const display = describeAction(events, cfg, game?.players ?? []);
-  const character = characterByName(botName);
-  const caption = captionText(character ? `${character.emoji} ${botName}` : botName, display);
-
+  const caption = turnCaption({ name: botName, isBot: true }, display);
+  const line = botLine(botName, events, game, cfg);
   // A stick-up on a human opens the panel, and the robber's line goes in it
   // rather than out as table talk.
   const robbery = stickUpFrom(events, game);
-  if (robbery && character && robbery.kind !== 'robberEmpty') {
-    const quote = robbery.kind === 'trade'
+  if (robbery) {
+    if (line) robbery.quote = line;
+    return { display, caption, robbery };
+  }
+  return { display, caption, quip: line ?? undefined, robbery };
+}
+
+/** The caption above the pile: who, with a character's emoji, and what they did. */
+export function turnCaption(
+  player: { name: string; isBot: boolean },
+  display: Pick<ActionDisplay, 'headline' | 'detail'>,
+): string {
+  const character = player.isBot ? characterByName(player.name) : null;
+  return captionText(character ? `${character.emoji} ${player.name}` : player.name, display);
+}
+
+/**
+ * What a character says about the turn they just took, if anything.
+ * `game` is the state after the turn; `cfg` the rules it was played under.
+ */
+export function botLine(
+  botName: string,
+  events: readonly GameEvent[],
+  game: GameState | null,
+  cfg: RuleConfig,
+): string | null {
+  const character = characterByName(botName);
+  if (!character) return null;
+
+  const robbery = stickUpFrom(events, game);
+  if (robbery) {
+    if (robbery.kind === 'robberEmpty') return null;
+    return robbery.kind === 'trade'
       ? robLine(character, 'selfRob', cardLabel(robbery.took))
       : robLine(character, 'selfRobPassed');
-    if (quote) robbery.quote = quote;
   }
-  if (!character || robbery) return { display, caption, robbery };
 
   // Situational line beats generic: their burn > their pickup > their
   // power card > table talk.
+  if (events.some((e) => e.type === 'pileBurned')) return maybeReaction(character, 'selfBurn');
+  if (events.some((e) => e.type === 'pileTakenUp')) return maybeReaction(character, 'selfPickup');
   const played = events.find((e) => e.type === 'cardsPlayed');
   const power = played && played.type === 'cardsPlayed'
     ? powerReaction(played.cards[0].rank, cfg)
     : null;
-  let quip: string | null;
-  if (events.some((e) => e.type === 'pileBurned')) {
-    quip = maybeReaction(character, 'selfBurn');
-  } else if (events.some((e) => e.type === 'pileTakenUp')) {
-    quip = maybeReaction(character, 'selfPickup');
-  } else if (power) {
-    quip = maybeReaction(character, power);
-  } else {
-    quip = maybeQuip(character);
-  }
-  return { display, caption, quip: quip ?? undefined, robbery };
+  return power ? maybeReaction(character, power) : maybeQuip(character);
 }
 
 /**
