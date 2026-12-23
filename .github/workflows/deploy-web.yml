@@ -45,6 +45,14 @@ jobs:
       # refresh or shared link on /game boot the app and route client-side.
       # /online has a copy of its own: its links are sent to friends, and
       # shouldn't come with a 404.
+      # iPhones take the Home Screen icon and its name from the page, so
+      # the export is told where they are (public/apple-touch-icon.png).
+      - name: Home Screen icon
+        run: |
+          sed -i 's|</head>|<link rel="apple-touch-icon" href="/${{ github.event.repository.name }}/apple-touch-icon.png" /><meta name="apple-mobile-web-app-title" content="Shed" /></head>|' dist/index.html
+          grep -q apple-touch-icon dist/index.html
+          test -f dist/apple-touch-icon.png
+
       - run: |
           cp dist/index.html dist/404.html
           cp dist/index.html dist/online.html
