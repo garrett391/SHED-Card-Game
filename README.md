@@ -44,7 +44,8 @@ A cross-platform (iOS / Android / Web) mobile app for the card game
   player name (friends and hosts alike) and your last 30 games
 - **Save and resume**: the game in progress is saved after every play, so
   a refresh or restart picks it back up from Home; Settings has a way to
-  leave the table
+  leave the table. The campaign, free play and online each keep a game of
+  their own, resumed from their own button
 - Card **sound effects**
 - Free play **remembers your last table**: the variant and who sat where
 - A **Home screen set at the table**: first-person art of the campaign

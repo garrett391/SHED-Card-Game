@@ -3,11 +3,15 @@
  *
  * Saved on the device after every action (zustand/persist over AsyncStorage,
  * like the campaign and achievements), so a refresh, a tab the phone threw
- * away or an app restart picks the game back up: Home offers "Resume game",
+ * away or an app restart picks the game back up: Home offers to resume it,
  * and the table screens wait for the save to load before giving up on a
  * game. Only the game itself is saved. The selection, the last action's
  * events and the privacy reveal start fresh, so pass-and-play comes back
  * behind the "pass the device" gate.
+ *
+ * The campaign and free play each have a game of their own. The one on the
+ * table is `game`; the other section's waits in `parked` until it's resumed,
+ * and dealing a new game only ever replaces the one from its own section.
  */
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
@@ -22,8 +26,49 @@ import { AchievementId, GameStats, newGameStats, trackAction } from '../achievem
 import { useAchievementStore } from './achievementStore';
 import { finishGame } from './finishGame';
 
+/** Where a game on this device is dealt from. */
+export type Section = 'campaign' | 'freePlay';
+
+/** A game, and what's kept with it. */
+interface SavedGame {
+  game: GameState;
+  campaignPresetId: string | null;
+  stats: GameStats | null;
+  earnedThisGame: AchievementId[];
+}
+
+const sectionOf = (g: { campaignPresetId: string | null }): Section =>
+  g.campaignPresetId ? 'campaign' : 'freePlay';
+
+/** The game on the table, as it would be put aside. */
+const onTable = (s: GameStore): SavedGame | null =>
+  s.game && {
+    game: s.game,
+    campaignPresetId: s.campaignPresetId,
+    stats: s.stats,
+    earnedThisGame: s.earnedThisGame,
+  };
+
+/** The game waiting in a section, on the table or put aside. */
+export function savedGame(s: GameStore, section: Section): GameState | null {
+  if (s.game && sectionOf(s) === section) return s.game;
+  return s.parked && sectionOf(s.parked) === section ? s.parked.game : null;
+}
+
+/** Which section the game on the table belongs to, if there is one. */
+export function sectionOnTable(s: GameStore): Section | null {
+  return s.game ? sectionOf(s) : null;
+}
+
+/** The section played in last, of those with a game waiting. */
+export function latestSection(s: GameStore): Section | null {
+  return sectionOnTable(s) ?? (s.parked ? sectionOf(s.parked) : null);
+}
+
 interface GameStore {
   game: GameState | null;
+  /** The other section's game, waiting its turn. */
+  parked: SavedGame | null;
   recentEvents: GameEvent[];
   selectedCardIds: string[];
   // Privacy: hand is hidden until the current human player taps "I'm ready".
@@ -46,6 +91,9 @@ interface GameStore {
     ruleConfig?: RuleConfig,
     campaignPresetId?: string | null,
   ) => void;
+  /** Put a section's game back on the table. The one that was there waits. */
+  resume: (section: Section) => void;
+  /** Done with the game on the table. The other section's is left alone. */
   reset: () => void;
 
   // swap phase
@@ -81,6 +129,7 @@ export const useGameStore = create<GameStore>()(
   persist(
     (set, get) => ({
   game: null,
+  parked: null,
   recentEvents: [],
   selectedCardIds: [],
   handRevealed: false,
@@ -91,14 +140,32 @@ export const useGameStore = create<GameStore>()(
   startGame: (configs, ruleConfig, campaignPresetId = null) => {
     const config = ruleConfig ?? DEFAULT_RULES;
     const game = engine.createGame(configs, config);
+    // The new game takes its own section's place; the other section's waits.
+    const s = get();
+    const section = sectionOf({ campaignPresetId });
+    const parked = [onTable(s), s.parked].find((g) => g && sectionOf(g) !== section) ?? null;
     set({
       game,
+      parked,
       recentEvents: [],
       selectedCardIds: [],
       handRevealed: false,
       campaignPresetId,
       stats: newGameStats(game.players.length),
       earnedThisGame: [],
+    });
+  },
+
+  resume: (section) => {
+    const s = get();
+    if (sectionOnTable(s) === section) return;
+    if (!s.parked || sectionOf(s.parked) !== section) return;
+    set({
+      ...s.parked,
+      parked: onTable(s),
+      recentEvents: [],
+      selectedCardIds: [],
+      handRevealed: false,
     });
   },
 
@@ -213,6 +280,7 @@ export const useGameStore = create<GameStore>()(
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => ({
         game: s.game,
+        parked: s.parked,
         campaignPresetId: s.campaignPresetId,
         stats: s.stats,
         earnedThisGame: s.earnedThisGame,
@@ -220,6 +288,7 @@ export const useGameStore = create<GameStore>()(
       // Any other version: start with no game rather than guess at its shape.
       migrate: () => ({
         game: null,
+        parked: null,
         campaignPresetId: null,
         stats: null,
         earnedThisGame: [],

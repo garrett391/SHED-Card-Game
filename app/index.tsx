@@ -3,10 +3,12 @@
  * it. The scene behind is a campaign place (src/campaign/homeScenes.ts):
  * it moves on with the campaign, or stays on one you've pinned in Settings.
  *
- * Campaign and Free play are the two big choices; Records, Achievements
- * (Feats, to fit a tile), Tutorial and Rules sit in a row beneath. A game
- * in progress goes on top as Resume, and an online table you're at above
- * that. Playing online takes a browser, so the apps don't offer it.
+ * Campaign, Free play and Play online are the big choices; Records,
+ * Achievements (Feats, to fit a tile), Tutorial and Rules sit in a row
+ * beneath. Each of the three keeps its own game in progress: its button
+ * says so and goes back to it, with a small button beside it for the
+ * section itself (the map, a new table). Playing online takes a browser,
+ * so the apps don't offer it.
  */
 import { useRouter } from 'expo-router';
 import { ReactNode } from 'react';
@@ -28,17 +30,17 @@ import {
   ChevronRight,
   GraduationCap,
   Map as MapIcon,
-  Play,
   ScrollText,
   Spade,
   Trophy,
   Users,
 } from 'lucide-react-native';
 import { theme } from '../src/components/theme';
-import { useGameStore } from '../src/store/gameStore';
+import { latestSection, savedGame, Section, useGameStore } from '../src/store/gameStore';
 import { useCampaignStore } from '../src/store/campaignStore';
 import { useProfileStore } from '../src/store/profileStore';
 import { HomeScene, homeScene } from '../src/campaign/homeScenes';
+import { GameState } from '../src/engine/types';
 import { restoreTable } from '../src/campaign/lastTable';
 import { PRESET_ORDER, RULE_PRESETS } from '../src/campaign/presets';
 import { useMyTable } from '../src/online/hooks';
@@ -58,13 +60,20 @@ export default function HomeScreen() {
   // On a short screen the menu comes up over the art, to stay in view.
   const artGap = Math.max(80, Math.min(170, height - insets.top - insets.bottom - MENU_AND_TITLE));
   const fade = Math.min(FADE, artGap);
-  // A game left unfinished (or cut off by a refresh) waits here. Dealing a
-  // new one replaces it, so the other buttons leave it alone until then.
-  const saved = useGameStore((s) => s.game);
-  const savedTurn = saved && saved.phase === 'playing'
-    ? saved.players[saved.currentPlayerIndex]
-    : null;
+  // A game left unfinished (or cut off by a refresh) waits in the section
+  // it was dealt from, until a new one is dealt there.
+  const campaignGame = useGameStore((s) => savedGame(s, 'campaign'));
+  const freePlayGame = useGameStore((s) => savedGame(s, 'freePlay'));
+  const lastPlayed = useGameStore(latestSection);
   const online = useMyTable();
+  // One button in gold: the game most likely to be picked back up, or the
+  // campaign when there's none.
+  const lit: Section | 'online' = online ? 'online' : lastPlayed ?? 'campaign';
+  const resume = (section: Section) => {
+    useGameStore.getState().resume(section);
+    const game = savedGame(useGameStore.getState(), section);
+    router.push(game?.phase === 'swap' ? '/swap' : '/game');
+  };
   const completed = useCampaignStore((s) => s.completed);
   const pinned = useProfileStore((s) => s.homeScene);
   const lastTable = useProfileStore((s) => s.lastTable);
@@ -111,57 +120,55 @@ export default function HomeScreen() {
               style={[styles.menuFade, { top: -fade, height: fade }]}
             />
             <View style={[styles.menu, { backgroundColor: scene.base }]}>
-              {online && (
-                <BigButton
-                  scene={scene}
-                  primary
-                  icon={<Users size={24} color={INK} strokeWidth={2.5} />}
-                  title="Back to your table"
-                  note={`Online · ${online.code}${online.hosting ? " · you're hosting" : ''}`}
-                  onPress={() => router.push('/online')}
-                />
-              )}
-              {saved && (
-                <BigButton
-                  scene={scene}
-                  primary={!online}
-                  icon={
-                    <Play
-                      size={24}
-                      color={online ? scene.accent : INK}
-                      fill={online ? scene.accent : INK}
-                      strokeWidth={2}
-                    />
-                  }
-                  title={saved.phase === 'gameOver' ? 'See results' : 'Resume game'}
-                  note={`${saved.ruleConfig.name} · ${saved.players.length} players${
-                    savedTurn ? ` · ${savedTurn.name}'s turn` : ''
-                  }`}
-                  onPress={() => router.push(saved.phase === 'swap' ? '/swap' : '/game')}
-                />
-              )}
               <BigButton
                 scene={scene}
-                primary={!saved && !online}
+                primary={lit === 'campaign'}
                 western
-                icon={<MapIcon size={26} color={saved || online ? scene.accent : INK} strokeWidth={2} />}
+                icon={<MapIcon size={26} color={lit === 'campaign' ? INK : scene.accent} strokeWidth={2} />}
                 title="Campaign"
-                note={campaignNote}
-                onPress={() => router.push('/campaign')}
+                note={campaignGame ? resumeNote(campaignGame) : campaignNote}
+                onPress={campaignGame ? () => resume('campaign') : () => router.push('/campaign')}
+                other={
+                  campaignGame && {
+                    title: 'Map',
+                    label: 'Open the campaign map',
+                    onPress: () => router.push('/campaign'),
+                  }
+                }
               />
               <BigButton
                 scene={scene}
-                icon={<Spade size={26} color={scene.accent} fill={scene.accent} strokeWidth={2} />}
+                primary={lit === 'freePlay'}
+                icon={
+                  <Spade
+                    size={26}
+                    color={lit === 'freePlay' ? INK : scene.accent}
+                    fill={lit === 'freePlay' ? INK : scene.accent}
+                    strokeWidth={2}
+                  />
+                }
                 title="Free play"
-                note={freePlayNote}
-                onPress={() => router.push('/setup')}
+                note={freePlayGame ? resumeNote(freePlayGame) : freePlayNote}
+                onPress={freePlayGame ? () => resume('freePlay') : () => router.push('/setup')}
+                other={
+                  freePlayGame && {
+                    title: 'New',
+                    label: 'Set up a new free play table',
+                    onPress: () => router.push('/setup'),
+                  }
+                }
               />
-              {Platform.OS === 'web' && !online && (
+              {Platform.OS === 'web' && (
                 <BigButton
                   scene={scene}
-                  icon={<Users size={26} color={scene.accent} strokeWidth={2} />}
+                  primary={lit === 'online'}
+                  icon={<Users size={26} color={lit === 'online' ? INK : scene.accent} strokeWidth={2} />}
                   title="Play online"
-                  note="Friends join from their own phones"
+                  note={
+                    online
+                      ? `Back to table ${online.code}${online.hosting ? " · you're hosting" : ''}`
+                      : 'Friends join from their own phones'
+                  }
                   onPress={() => router.push('/online')}
                 />
               )}
@@ -230,6 +237,12 @@ function Fade({
   );
 }
 
+/** What a section's button says while it has a game waiting. Kept short:
+ *  it shares the line with the small button. */
+function resumeNote(game: GameState): string {
+  return `${game.phase === 'gameOver' ? 'See results' : 'Resume'} · ${game.ruleConfig.name}`;
+}
+
 function BigButton({
   scene,
   primary,
@@ -238,6 +251,7 @@ function BigButton({
   title,
   note,
   onPress,
+  other,
 }: {
   scene: HomeScene;
   primary?: boolean;
@@ -247,41 +261,63 @@ function BigButton({
   title: string;
   note: string;
   onPress: () => void;
+  /** A second, smaller thing to do, at the button's right-hand end. It takes
+   *  the place of the arrow. */
+  other?: { title: string; label: string; onPress: () => void } | null;
 }) {
+  const ink = primary ? INK : scene.accent;
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}. ${note}`}
-      style={({ pressed }) => [
+    <View
+      style={[
         styles.big,
         primary
           ? { backgroundColor: scene.accent, height: 74 }
           : { backgroundColor: scene.panel, borderWidth: 1.5, borderColor: scene.line },
-        pressed && styles.pressed,
       ]}
     >
-      {icon}
-      <View style={styles.bigText}>
-        <Text
-          style={[
-            styles.bigTitle,
-            western && styles.bigTitleWestern,
-            { color: primary ? INK : CREAM },
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}. ${note}`}
+        style={({ pressed }) => [styles.bigMain, other && styles.bigMainShared, pressed && styles.pressed]}
+      >
+        {icon}
+        <View style={styles.bigText}>
+          <Text
+            style={[
+              styles.bigTitle,
+              western && styles.bigTitleWestern,
+              { color: primary ? INK : CREAM },
+            ]}
+            numberOfLines={1}
+          >
+            {title}
+          </Text>
+          <Text
+            style={[styles.bigNote, { color: primary ? 'rgba(32,20,10,0.78)' : '#d9c7a3' }]}
+            numberOfLines={1}
+          >
+            {note}
+          </Text>
+        </View>
+        {!other && <ChevronRight size={22} color={ink} strokeWidth={2.5} />}
+      </Pressable>
+      {other && (
+        <Pressable
+          onPress={other.onPress}
+          accessibilityRole="button"
+          accessibilityLabel={other.label}
+          hitSlop={6}
+          style={({ pressed }) => [
+            styles.bigOther,
+            { borderColor: primary ? 'rgba(32,20,10,0.45)' : scene.line },
+            pressed && styles.pressed,
           ]}
-          numberOfLines={1}
         >
-          {title}
-        </Text>
-        <Text
-          style={[styles.bigNote, { color: primary ? 'rgba(32,20,10,0.78)' : '#d9c7a3' }]}
-          numberOfLines={1}
-        >
-          {note}
-        </Text>
-      </View>
-      <ChevronRight size={22} color={primary ? INK : scene.accent} strokeWidth={2.5} />
-    </Pressable>
+          <Text style={[styles.bigOtherText, { color: ink }]}>{other.title}</Text>
+        </Pressable>
+      )}
+    </View>
   );
 }
 
@@ -339,11 +375,27 @@ const styles = StyleSheet.create({
   big: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
     height: 64,
-    paddingHorizontal: 18,
     borderRadius: 14,
   },
+  bigMain: {
+    flex: 1,
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 18,
+  },
+  bigMainShared: { paddingRight: 10 },
+  bigOther: {
+    marginRight: 12,
+    paddingHorizontal: 11,
+    height: 36,
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderRadius: 10,
+  },
+  bigOtherText: { fontSize: 13, fontWeight: '800' },
   bigText: { flex: 1, gap: 1 },
   bigTitle: { fontSize: 18, fontWeight: '800' },
   bigTitleWestern: { fontFamily: theme.font.western, fontWeight: '400', fontSize: 23 },
