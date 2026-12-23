@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   body: { flex: 1, gap: 3 },
-  name: { color: theme.color.accent, fontFamily: theme.font.western, fontSize: 20 },
+  name: { color: theme.color.accent, fontSize: 19, fontWeight: '800' },
   desc: { color: '#c9d2ce', fontSize: 13, lineHeight: 18 },
   change: { color: theme.color.accent, fontSize: 13, fontWeight: '700' },
 });

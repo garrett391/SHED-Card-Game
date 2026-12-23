@@ -1,4 +1,4 @@
-import { restoreTable, toSavedTable } from '../lastTable';
+import { isFreePlayMode, restoreTable, toSavedTable } from '../lastTable';
 
 const FOUR = [
   { name: 'Garrett', isBot: false },
@@ -22,6 +22,14 @@ describe('remembering the last free-play table', () => {
       { name: 'Justin', isBot: true, rules: { id: 'x' } as never },
     ]);
     expect(saved.seats[1]).toEqual({ name: 'Justin', isBot: true });
+  });
+
+  test('The Spreading is the classic by another name: not a free-play table of its own', () => {
+    expect(isFreePlayMode('the-spreading', { 'the-spreading': true })).toBe(false);
+    expect(isFreePlayMode('jake-classic', {})).toBe(true);
+    // A table saved on it before comes back as the classic.
+    expect(restoreTable(toSavedTable('the-spreading', FOUR), { 'the-spreading': true }))
+      .toEqual({ modeId: 'jake-classic', players: FOUR });
   });
 
   test('a variant that is no longer open falls back to the classic, seats kept', () => {

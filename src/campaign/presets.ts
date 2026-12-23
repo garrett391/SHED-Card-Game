@@ -197,3 +197,10 @@ export const PRESET_ORDER: string[] = [
   'second-schism',
   'the-council',
 ];
+
+/**
+ * The ladder's tables as free play and online tables offer them. The
+ * Spreading is left out: its rules are Jake's Classic, and only the
+ * campaign's story tells them apart.
+ */
+export const FREE_PLAY_ORDER: string[] = PRESET_ORDER.filter((id) => id !== 'the-spreading');

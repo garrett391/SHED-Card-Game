@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     gap: 3,
   },
-  tableName: { color: theme.color.textOnDark, fontFamily: theme.font.western, fontSize: 22 },
+  tableName: { color: theme.color.textOnDark, fontSize: 21, fontWeight: '800' },
   tableDesc: { color: '#c9d2ce', fontSize: 13, lineHeight: 18 },
   campaignLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   campaignLabel: {

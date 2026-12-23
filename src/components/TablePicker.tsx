@@ -1,7 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Lock } from 'lucide-react-native';
 import { isFreePlayMode } from '../campaign/lastTable';
-import { PRESET_ORDER, RULE_PRESETS, SIDE_ORDER } from '../campaign/presets';
+import { FREE_PLAY_ORDER, RULE_PRESETS, SIDE_ORDER } from '../campaign/presets';
 import { RuleConfig } from '../engine/types';
 import { Sheet } from './Sheet';
 import { theme } from './theme';
@@ -27,7 +27,7 @@ export function TablePicker({
   onPick: (tableId: string) => void;
   onClose: () => void;
 }) {
-  const tables = [...PRESET_ORDER, ...SIDE_ORDER.filter((id) => completed[id])];
+  const tables = [...FREE_PLAY_ORDER, ...SIDE_ORDER.filter((id) => completed[id])];
   return (
     <Sheet visible={visible} title="Choose a table" onClose={onClose}>
       <ScrollView bounces={false} contentContainerStyle={styles.list}>

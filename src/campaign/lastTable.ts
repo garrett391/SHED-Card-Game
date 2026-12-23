@@ -4,7 +4,7 @@
  * cards are dealt. Campaign tables aren't saved: their cast is fixed.
  */
 import { BotStyle, PlayerConfig } from '../engine/types';
-import { PRESET_ORDER, RULE_PRESETS, SIDE_TABLES } from './presets';
+import { FREE_PLAY_ORDER, PRESET_ORDER, RULE_PRESETS, SIDE_TABLES } from './presets';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
@@ -33,7 +33,7 @@ export function toSavedTable(modeId: string, players: readonly PlayerConfig[]): 
 /** Free play offers Jake's Classic and every variant beaten in the campaign. */
 export function isFreePlayMode(modeId: string, completed: Record<string, true>): boolean {
   if (SIDE_TABLES[modeId]) return Boolean(completed[modeId]); // other worlds, once beaten
-  const idx = PRESET_ORDER.indexOf(modeId);
+  const idx = FREE_PLAY_ORDER.indexOf(modeId);
   if (idx < 0 || !RULE_PRESETS[modeId]) return false;
   return idx === 0 || Boolean(completed[modeId]);
 }

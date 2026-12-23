@@ -476,8 +476,8 @@ const styles = StyleSheet.create({
   },
   h2: {
     color: theme.color.accent,
-    fontFamily: theme.font.western,
-    fontSize: 18,
+    fontSize: 17,
+    fontWeight: '800',
     marginBottom: 8,
   },
   p: {

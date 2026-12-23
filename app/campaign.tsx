@@ -718,8 +718,8 @@ const styles = StyleSheet.create({
   labelName: {
     textAlign: 'center',
     color: '#f8f8f8',
-    fontFamily: theme.font.western,
-    fontSize: 16,
+    fontSize: 15,
+    fontWeight: '800',
     lineHeight: 21,
   },
   labelNameSmall: {
