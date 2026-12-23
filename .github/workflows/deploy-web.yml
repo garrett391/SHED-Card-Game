@@ -45,20 +45,43 @@ jobs:
       # refresh or shared link on /game boot the app and route client-side.
       # /online has a copy of its own: its links are sent to friends, and
       # shouldn't come with a 404.
-      # iPhones take the Home Screen icon and its name from the page, so
-      # the export is told where they are (public/apple-touch-icon.png).
-      # They also colour the strip behind the clock and battery from the
-      # page, which is white unless it says otherwise: the title bar's green.
-      - name: Home Screen icon and page colour
+      # What a phone reads from the page itself, before any of the app runs:
+      #  - the Home Screen icon and its name (public/apple-touch-icon.png);
+      #  - the colour for the strip behind the clock and battery, which is
+      #    white unless the page says otherwise: the title bar's green;
+      #  - the picture and words shown when a link is shared in a message
+      #    (public/share.jpg). Those need the site's full address.
+      - name: Home Screen icon, page colour and link preview
+        env:
+          BASE: /${{ github.event.repository.name }}
+          SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+          ABOUT: A card game of shedding your hand before anyone else. Play the campaign, a free table, or online with friends on their own phones.
         run: |
-          sed -i 's|</head>|<link rel="apple-touch-icon" href="/${{ github.event.repository.name }}/apple-touch-icon.png" /><meta name="apple-mobile-web-app-title" content="Shed" /><meta name="theme-color" content="#0a2a20" /><style>html,body{background-color:#0a2a20}</style></head>|' dist/index.html
+          HEAD="<link rel=\"apple-touch-icon\" href=\"$BASE/apple-touch-icon.png\" />"
+          HEAD="$HEAD<meta name=\"apple-mobile-web-app-title\" content=\"Shed\" />"
+          HEAD="$HEAD<meta name=\"theme-color\" content=\"#0a2a20\" /><style>html,body{background-color:#0a2a20}</style>"
+          HEAD="$HEAD<meta name=\"description\" content=\"$ABOUT\" />"
+          HEAD="$HEAD<meta property=\"og:type\" content=\"website\" /><meta property=\"og:site_name\" content=\"Shed\" />"
+          HEAD="$HEAD<meta property=\"og:title\" content=\"Shed\" /><meta property=\"og:description\" content=\"$ABOUT\" />"
+          HEAD="$HEAD<meta property=\"og:image\" content=\"$SITE/share.jpg\" /><meta property=\"og:image:width\" content=\"1200\" /><meta property=\"og:image:height\" content=\"630\" />"
+          HEAD="$HEAD<meta name=\"twitter:card\" content=\"summary_large_image\" />"
+          sed -i "s|</head>|$HEAD</head>|" dist/index.html
           grep -q apple-touch-icon dist/index.html
           grep -q theme-color dist/index.html
+          grep -q "og:image\" content=\"$SITE/share.jpg" dist/index.html
           test -f dist/apple-touch-icon.png
+          test -f dist/share.jpg
 
+      # The export is a single-page app with one index.html. Pages serves
+      # 404.html for any unknown path, so a copy of the app there lets a
+      # refresh or shared link on /game boot the app and route client-side.
+      # /online has a copy of its own: its links are sent to friends, and
+      # shouldn't come with a 404. Its preview says it's an invitation.
       - run: |
           cp dist/index.html dist/404.html
           cp dist/index.html dist/online.html
+          sed -i 's|property="og:title" content="Shed"|property="og:title" content="Shed: join my table"|' dist/online.html
+          grep -q "join my table" dist/online.html
 
       - uses: actions/upload-pages-artifact@v5
         with:
