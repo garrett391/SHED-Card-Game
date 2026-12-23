@@ -123,7 +123,7 @@ export default function TutorialScreen() {
           title="Menu"
           variant="ghost"
           compact
-          onPress={() => router.replace('/')}
+          onPress={() => router.dismissTo('/')}
           style={styles.flexBtn}
         />
       </View>

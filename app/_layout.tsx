@@ -100,7 +100,7 @@ function SettingsSheet({ visible, onClose }: SettingsSheetProps) {
   const inGame = useOnlineStore((s) => !!s.room?.playing && s.room.seats[s.room.you].player !== null);
   const goHome = () => {
     onClose();
-    router.replace('/');
+    router.dismissTo('/');
   };
   const leaveOnline = () => {
     useOnlineStore.getState().leave();

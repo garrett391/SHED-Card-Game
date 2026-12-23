@@ -62,7 +62,7 @@ export default function OnlineScreen() {
 
   const leave = () => {
     useOnlineStore.getState().leave();
-    router.replace('/');
+    router.dismissTo('/');
   };
 
   if (looking) return <Stack.Screen options={{ title: '' }} />;

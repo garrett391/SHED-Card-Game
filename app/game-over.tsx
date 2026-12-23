@@ -44,12 +44,12 @@ export default function GameOverScreen() {
   // If state was wiped, bail home — but NOT when we wiped it ourselves on
   // the way out. departTo() resets the game store before navigating, which
   // re-fires this effect with game === null; without the guard its
-  // router.replace('/') races (and wins against) the intended destination,
+  // router.dismissTo('/') races (and wins against) the intended destination,
   // sending every button to the main menu.
   const departing = useRef(false);
   const hydrated = useGameHydrated();
   useEffect(() => {
-    if (hydrated && !game && !departing.current) router.replace('/');
+    if (hydrated && !game && !departing.current) router.dismissTo('/');
   }, [hydrated, game, router]);
 
   if (!game) return null;
@@ -81,7 +81,9 @@ export default function GameOverScreen() {
     departing.current = true; // suppress the bail-home effect (see above)
     acknowledgeUnlock();
     reset();
-    router.replace(route);
+    // Home is underneath already: go back to it, so it has no way back here.
+    if (route === '/') router.dismissTo('/');
+    else router.replace(route);
   };
 
   // Mirrors the map's node onPress: entering the next node plays its

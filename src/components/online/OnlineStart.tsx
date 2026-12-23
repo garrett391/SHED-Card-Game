@@ -140,7 +140,7 @@ export function OnlineStart({
         until they're back.
       </Text>
       {!router.canGoBack() && (
-        <Button title="Main menu" variant="ghost" onPress={() => router.replace('/')} />
+        <Button title="Main menu" variant="ghost" onPress={() => router.dismissTo('/')} />
       )}
     </ScrollView>
   );

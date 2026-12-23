@@ -31,7 +31,7 @@ export default function SwapScreen() {
   // Bail out if there's no game, once the saved one has had time to load.
   const hydrated = useGameHydrated();
   useEffect(() => {
-    if (hydrated && !game) router.replace('/');
+    if (hydrated && !game) router.dismissTo('/');
   }, [hydrated, game, router]);
 
   // Skip bots: they don't need a "pass the device" moment.

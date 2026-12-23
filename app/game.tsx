@@ -109,7 +109,7 @@ export default function GameScreen() {
   // to load (a refresh lands here before the save does).
   const hydrated = useGameHydrated();
   useEffect(() => {
-    if (hydrated && !game) router.replace('/');
+    if (hydrated && !game) router.dismissTo('/');
   }, [hydrated, game, router]);
 
   // Route to game-over when phase changes. Wait for every "show the final play"
