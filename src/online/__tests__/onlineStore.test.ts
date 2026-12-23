@@ -225,6 +225,24 @@ describe('joining', () => {
     return t;
   }
 
+  test('what the players say shows for a moment, then goes', async () => {
+    const { host } = await joinAndDeal();
+    online().say('  Be there!  ');
+    expect(online().said).toEqual({ 1: { text: 'Be there!', nonce: expect.any(Number) } });
+    expect(host.heard).toEqual(['Ann: Be there!']);
+    host.say('Sit dog');
+    expect(online().said[0].text).toBe('Sit dog');
+    // The same words again are a new line, with a new life.
+    jest.advanceTimersByTime(3000);
+    const first = online().said[0];
+    host.say('Sit dog');
+    expect(online().said[0]).not.toBe(first);
+    jest.advanceTimersByTime(3000);
+    expect(Object.keys(online().said)).toEqual(['0']);
+    jest.advanceTimersByTime(3000);
+    expect(online().said).toEqual({});
+  });
+
   test('sits down at the table with that code', async () => {
     const { host } = theirTable();
     await online().join(CODE, 'Ann');

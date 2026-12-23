@@ -60,6 +60,7 @@ describe('reading a player', () => {
       { t: 'move', deal: 1, turn: 1, move: { type: 'swap', handCardId: 'a', faceUpCardId: 'b' } },
       { t: 'move', deal: 1, turn: 1, move: { type: 'swapDone' } },
       { t: 'name', name: 'Bo' },
+      { t: 'say', text: 'Be there!' },
       { t: 'back' },
       { t: 'leave' },
       { t: 'change', change: { type: 'rules', tableId: 'super-tens' } },
@@ -86,6 +87,8 @@ describe('reading a player', () => {
       { t: 'change', change: { type: 'remove' } },
       { t: 'change', change: { type: 'burn it down' } },
       { t: 'name' },
+      { t: 'say' },
+      { t: 'say', text: 7 },
       { t: 'what' },
     ];
     for (const m of bad) expect(read(m)).toBeNull();
@@ -108,6 +111,10 @@ describe('reading the table', () => {
     expect(read(game)).toEqual(game);
     expect(read({ ...game, seat: 1 })).toBeNull();
     expect(read({ ...game, game: {} })).toBeNull();
+const said = { t: 'said', player: 1, text: 'Go fish' };
+    expect(read(said)).toEqual(said);
+    expect(read({ ...said, player: -1 })).toBeNull();
+    expect(read({ t: 'said', player: 1 })).toBeNull();
     expect(readTableMessage('')).toBeNull();
   });
 });

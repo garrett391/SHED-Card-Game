@@ -471,3 +471,48 @@ describe('the host', () => {
     expect(playOut([back.host, ann])).toBe(true);
   });
 });
+
+describe('table talk between players', () => {
+  test('a line reaches everyone in the game, the one who said it too', () => {
+    const t = openTable(['Ann', 'Bo'], 1);
+    dealAndStart(t);
+    const { host, guests: [ann, bo] } = t;
+    ann.say('Be there!');
+    for (const p of [host, ann, bo]) expect(p.heard).toEqual(['Ann: Be there!']);
+  });
+
+  test('it is tidied up and cut to fit a bubble', () => {
+    const t = openTable(['Ann']);
+    dealAndStart(t);
+    t.guests[0].say(`  nice\n\u202echeats  ${'!'.repeat(200)}`);
+    const [line] = t.host.heard;
+    expect(line.startsWith('Ann: nice cheats !!!')).toBe(true);
+    expect(line.length).toBe('Ann: '.length + 60);
+    t.host.say('   ');
+    expect(t.host.heard).toHaveLength(1);
+  });
+
+  test('nobody can flood the table', () => {
+    const t = openTable(['Ann']);
+    dealAndStart(t);
+    const { host, guests: [ann] } = t;
+    ann.say('one');
+    ann.say('two');
+    host.say('three');
+    expect(host.heard).toEqual(['Ann: one', 'Hana: three']);
+    jest.advanceTimersByTime(1000);
+    ann.say('four');
+    expect(host.heard).toEqual(['Ann: one', 'Hana: three', 'Ann: four']);
+  });
+
+  test('there is nothing to say before the cards are dealt, or from outside the game', () => {
+    const t = openTable(['Ann']);
+    t.guests[0].say('early');
+    expect(t.host.messages.some((m) => m.t === 'said')).toBe(false);
+    dealAndStart(t);
+    const late = new TestPlayer(t.table, 'Late').hello();
+    late.say('hello?');
+    expect(t.host.heard).toEqual([]);
+    expect(late.messages.some((m) => m.t === 'said')).toBe(false);
+  });
+});

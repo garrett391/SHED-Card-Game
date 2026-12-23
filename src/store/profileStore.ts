@@ -14,6 +14,8 @@
  * lastTable: the free-play table last dealt (see src/campaign/lastTable.ts).
  * homeScene: the Home screen scene pinned in Settings, or 'follow' to move
  * with the campaign (see src/campaign/homeScenes.ts).
+ * chatLines: the player's own lines for quick chat at an online table (see
+ * src/table/quickChat.ts).
  */
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -21,6 +23,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { GameSpeed } from '../table/pacing';
 import type { SavedTable } from '../campaign/lastTable';
 import { FOLLOW_CAMPAIGN } from '../campaign/homeScenes';
+import { tidyLines } from '../table/quickChat';
 
 export const DEFAULT_PLAYER_NAME = 'Player 1';
 
@@ -37,6 +40,8 @@ interface ProfileStore {
   setLastTable: (table: SavedTable) => void;
   homeScene: string;
   setHomeScene: (id: string) => void;
+  chatLines: string[];
+  setChatLines: (lines: string[]) => void;
 }
 
 export const useProfileStore = create<ProfileStore>()(
@@ -57,6 +62,8 @@ export const useProfileStore = create<ProfileStore>()(
       setLastTable: (lastTable) => set({ lastTable }),
       homeScene: FOLLOW_CAMPAIGN,
       setHomeScene: (homeScene) => set({ homeScene }),
+      chatLines: [],
+      setChatLines: (lines) => set({ chatLines: tidyLines(lines) }),
     }),
     {
       name: 'shed-profile-v1',

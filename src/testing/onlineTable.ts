@@ -29,7 +29,7 @@ export class TestPlayer {
   /** Everything the table has sent, word for word. */
   readonly raw: string[] = [];
   readonly messages: TableMessage[] = [];
-  private say: (text: string) => void;
+  private put: (text: string) => void;
   /** The line drops: the table isn't told why. */
   readonly drop: () => void;
 
@@ -46,18 +46,29 @@ export class TestPlayer {
     mine.onClose = () => {
       this.hungUp = true;
     };
-    this.say = mine.send;
+    this.put = mine.send;
     this.drop = mine.close;
     table.connect(theirs);
   }
 
   send(m: ClientMessage | string): void {
-    this.say(typeof m === 'string' ? m : JSON.stringify(m));
+    this.put(typeof m === 'string' ? m : JSON.stringify(m));
   }
 
   hello(version = ONLINE_VERSION): this {
     this.send({ t: 'hello', version, token: this.token, name: this.name });
     return this;
+  }
+
+  say(text: string): void {
+    this.send({ t: 'say', text });
+  }
+
+  /** Every line this player has heard, as "who: what". */
+  get heard(): string[] {
+    return this.messages.flatMap((m) =>
+      m.t === 'said' ? [`${this.game.players[m.player].name}: ${m.text}`] : [],
+    );
   }
 
   change(change: TableChange): void {

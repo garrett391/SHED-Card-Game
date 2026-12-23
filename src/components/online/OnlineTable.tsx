@@ -17,6 +17,7 @@ import { BUBBLE_MS } from '../OpponentStrip';
 import { FlipResultGate, SwapTargetPicker } from '../TableGates';
 import { TableTalk, TableView } from '../TableView';
 import { OnlineAlert } from './OnlineAlert';
+import { QuickChat } from './QuickChat';
 
 /** A character answering somebody else's play takes a moment to do it. */
 const HECKLE_MS = 600;
@@ -45,6 +46,7 @@ export function OnlineTable({ onFinished }: { onFinished: () => void }) {
   const status = useOnlineStore((s) => s.status);
   const hosting = useOnlineStore((s) => s.hosting);
   const latest = useOnlineStore((s) => s.latest);
+  const said = useOnlineStore((s) => s.said);
   const selectedCardIds = useOnlineStore((s) => s.selectedCardIds);
   const earnedThisGame = useOnlineStore((s) => s.earnedThisGame);
   const { toggleSelect, selectRank, playSelected, playFaceDown, pickup, change } =
@@ -59,6 +61,7 @@ export function OnlineTable({ onFinished }: { onFinished: () => void }) {
   const [flipResult, setFlipResult] = useState<{ card: Card; success: boolean } | null>(null);
   const [stickUp, setStickUp] = useState<SeatedStickUp | null>(null);
   const [swapPicking, setSwapPicking] = useState(false);
+  const [chatting, setChatting] = useState(false);
   const lastPlayAt = useRef(0);
   // What had already happened when we got here is old news.
   const shown = useRef(latest);
@@ -169,45 +172,50 @@ export function OnlineTable({ onFinished }: { onFinished: () => void }) {
       (current.rules ? ` · ${current.rules.name}` : '');
 
   return (
-    <TableView
-      game={game}
-      acting={acting}
-      watching={player}
-      title={title}
-      recent={
-        latest.events.length > 0
-          ? summarizeRecent(latest.events, game.players, game.ruleConfig)
-          : undefined
-      }
-      notice={notice ?? undefined}
-      action={
-        stuck && {
-          label: 'Let a bot play',
-          onPress: () => change({ type: 'standIn', seat: stuck.index }),
+    <>
+      <TableView
+        game={game}
+        acting={acting}
+        watching={player}
+        title={title}
+        recent={
+          latest.events.length > 0
+            ? summarizeRecent(latest.events, game.players, game.ruleConfig)
+            : undefined
         }
-      }
-      alert={<OnlineAlert />}
-      noteOn={(p) => {
-        const seat = seatOf(room, p.id)?.seat;
-        return seat && absence(seat);
-      }}
-      caption={caption}
-      captionHighlighted={!!news}
-      talk={talk}
-      selectedIds={selectedCardIds}
-      onToggle={toggleSelect}
-      onSelectRank={selectRank}
-      onFlip={playFaceDown}
-      onPlay={() => {
-        if (selectedCardIds.length === 0) setNotice('Select a card first');
-        else if (needsSwapTarget(game, selectedCardIds)) setSwapPicking(true);
-        else playSelected();
-      }}
-      onPickup={pickup}
-      stickUp={stickUp}
-      isYou={(id) => id === me}
-      onStickUpClose={() => setStickUp(null)}
-      earned={earnedThisGame}
-    />
+        notice={notice ?? undefined}
+        action={
+          stuck && {
+            label: 'Let a bot play',
+            onPress: () => change({ type: 'standIn', seat: stuck.index }),
+          }
+        }
+        alert={<OnlineAlert />}
+        noteOn={(p) => {
+          const seat = seatOf(room, p.id)?.seat;
+          return seat && absence(seat);
+        }}
+        caption={caption}
+        captionHighlighted={!!news}
+        talk={talk}
+        said={said}
+        onChat={() => setChatting(true)}
+        selectedIds={selectedCardIds}
+        onToggle={toggleSelect}
+        onSelectRank={selectRank}
+        onFlip={playFaceDown}
+        onPlay={() => {
+          if (selectedCardIds.length === 0) setNotice('Select a card first');
+          else if (needsSwapTarget(game, selectedCardIds)) setSwapPicking(true);
+          else playSelected();
+        }}
+        onPickup={pickup}
+        stickUp={stickUp}
+        isYou={(id) => id === me}
+        onStickUpClose={() => setStickUp(null)}
+        earned={earnedThisGame}
+      />
+      <QuickChat visible={chatting} onClose={() => setChatting(false)} />
+    </>
   );
 }

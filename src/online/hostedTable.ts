@@ -22,6 +22,7 @@ import { botLine, heckle } from '../table/tableTalk';
 import { Link } from './link';
 import {
   ByeReason,
+  cleanLine,
   cleanName,
   ClientMessage,
   Move,
@@ -80,9 +81,14 @@ export function newTable(host: { name: string; token: string }, tableId: string)
   return table;
 }
 
+/** The least time between two lines from one player. */
+const SAY_GAP_MS = 800;
+
 export class HostedTable {
   /** Everyone who's connected. */
   private readonly lines = new Map<Seat, Link>();
+  /** When each player last said something. */
+  private readonly spoke = new WeakMap<Seat, number>();
   private botTimer: ReturnType<typeof setTimeout> | undefined;
   private closed = false;
 
@@ -192,8 +198,24 @@ export class HostedTable {
         if (this.playing) return;
         seat.name = freeName(m.name, this.table.seats.filter((s) => s !== seat));
         return this.roomChanged();
+      case 'say':
+        return this.say(seat, m.text);
       case 'change':
         if (seat.kind === 'host') this.change(m.change);
+    }
+  }
+
+  /** A player's line, passed on to everyone in the game with them. Nothing
+   *  is kept: it's gone when its bubble is. */
+  private say(seat: Seat, said: string): void {
+    const text = cleanLine(said);
+    const { player } = seat;
+    if (!text || player === null || !this.table.game) return;
+    const now = Date.now();
+    if (now - (this.spoke.get(seat) ?? -SAY_GAP_MS) < SAY_GAP_MS) return;
+    this.spoke.set(seat, now);
+    for (const s of this.table.seats) {
+      if (s.player !== null) this.send(s, { t: 'said', player, text });
     }
   }
 

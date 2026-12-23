@@ -21,7 +21,9 @@ import { toggleCard, toggleRank } from '../table/selection';
 import { Connection } from './connection';
 import { HostedTable, newTable } from './hostedTable';
 import { linkPair } from './link';
-import { ByeReason, GameMessage, Move, newCode, newToken, Room, TableChange, Talk } from './protocol';
+import {
+  ByeReason, cleanLine, GameMessage, Move, newCode, newToken, Room, TableChange, Talk,
+} from './protocol';
 import { dropSeat, findSeat, letGo, SavedSeat, saveSeat, takeSeat } from './savedSeat';
 import { DialProblem, Transport } from './transport';
 
@@ -56,6 +58,9 @@ interface Table {
   /** What just happened. A new object every time something does, even if
    *  it's the same thing twice. */
   latest: { events: GameEvent[]; talk: Talk | null };
+  /** What players have just said, by player. Each line goes when its
+   *  bubble has; a new `nonce` is a new line, even with the same words. */
+  said: Record<number, { text: string; nonce: number }>;
   earnedThisGame: AchievementId[];
   selectedCardIds: string[];
   /** We've made a move and the table hasn't answered yet. */
@@ -79,6 +84,8 @@ interface OnlineStore extends Table {
   change: (change: TableChange) => void;
   /** Take your cards back from the bot that's been playing them. */
   takeBack: () => void;
+  /** Say something to the table. */
+  say: (text: string) => void;
 
   // the game
   swap: (handCardId: string, faceUpCardId: string) => void;
@@ -101,6 +108,7 @@ const NOWHERE: Table = {
   deal: 0,
   stats: null,
   latest: { events: [], talk: null },
+  said: {},
   earnedThisGame: [],
   selectedCardIds: [],
   waiting: false,
@@ -119,6 +127,10 @@ interface Visit {
 }
 
 let visit: Visit | null = null;
+
+/** A little longer than a speech bubble takes to come and go. */
+const SAID_MS = 5000;
+let lines = 0;
 
 let transport: Transport | null = null;
 /** Tests bring their own. */
@@ -186,6 +198,7 @@ export const useOnlineStore = create<OnlineStore>()((set, get) => {
         if (visit !== v) return;
         v.known = true;
         if (m.t === 'room') set({ status: 'on', room: m.room });
+        else if (m.t === 'said') onSaid(m.player, m.text);
         else onGame(v, m);
         if (!v.saved.hosting) saveSeat(v.saved);
       },
@@ -287,6 +300,19 @@ export const useOnlineStore = create<OnlineStore>()((set, get) => {
     });
   };
 
+  const onSaid = (player: number, text: string) => {
+    const line = { text: cleanLine(text), nonce: ++lines };
+    if (!line.text) return;
+    set((s) => ({ said: { ...s.said, [player]: line } }));
+    setTimeout(() => {
+      set((s) => {
+        if (s.said[player] !== line) return s;
+        const { [player]: _gone, ...said } = s.said;
+        return { said };
+      });
+    }, SAID_MS);
+  };
+
   const move = (m: Move) => {
     const { status, game, deal, waiting } = get();
     if (status !== 'on' || !game) return;
@@ -344,6 +370,11 @@ export const useOnlineStore = create<OnlineStore>()((set, get) => {
     },
     takeBack: () => {
       visit?.connection?.send({ t: 'back' });
+    },
+
+    say: (text) => {
+      const line = cleanLine(text);
+      if (line && get().game) visit?.connection?.send({ t: 'say', text: line });
     },
 
     swap: (handCardId, faceUpCardId) => move({ type: 'swap', handCardId, faceUpCardId }),

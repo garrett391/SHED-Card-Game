@@ -10,7 +10,9 @@ A cross-platform (iOS / Android / Web) mobile app for the card game
 - 2–6 player **pass-and-play** local multiplayer on one device
 - **Online tables** for free play: one of you hosts, friends join from their
   own devices with a four-letter code or a link, and bots can fill the other
-  seats. No accounts, no server to run ([how it works](#online-tables))
+  seats, with **quick chat** for talking across the table: lines ready to
+  tap, and a few of your own. No accounts, no server to run
+  ([how it works](#online-tables))
 - Mix any number of **humans and bots**; every campaign host has their own
   play style, from a beginner to Greg, who thinks ahead
 - Full ruleset:

@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ScrollText } from 'lucide-react-native';
+import { MessageCircle, ScrollText } from 'lucide-react-native';
 import type { AchievementId } from '../achievements/achievements';
 import { getPlayableCardIds, getPlaySource, hasPlayableMove } from '../engine/engine';
 import { GameState, Player } from '../engine/types';
@@ -54,6 +54,8 @@ export function TableView({
   caption,
   captionHighlighted,
   talk,
+  said,
+  onChat,
   selectedIds,
   onToggle,
   onSelectRank,
@@ -85,6 +87,10 @@ export function TableView({
   caption: Caption | null;
   captionHighlighted: boolean;
   talk: TableTalk | null;
+  /** What the players themselves have just said, by player. */
+  said?: Record<number, Omit<TableTalk, 'playerId'>>;
+  /** Shows the button for saying something. */
+  onChat?: () => void;
   selectedIds: readonly string[];
   onToggle: (cardId: string) => void;
   onSelectRank: (cardId: string) => void;
@@ -134,10 +140,21 @@ export function TableView({
         {/* Variant badge (which ruleset is active) with the log button */}
         <View style={styles.tableHeader}>
           <VariantBadge config={game.ruleConfig} />
+          {onChat && (
+            <Pressable
+              onPress={onChat}
+              hitSlop={8}
+              style={[styles.headerBtn, styles.chatBtn]}
+              accessibilityLabel="Say something"
+              accessibilityRole="button"
+            >
+              <MessageCircle size={20} color={theme.color.accent} strokeWidth={2.25} />
+            </Pressable>
+          )}
           <Pressable
             onPress={() => setHistoryOpen(true)}
             hitSlop={8}
-            style={styles.historyBtn}
+            style={[styles.headerBtn, styles.historyBtn]}
             accessibilityLabel="Game history"
             accessibilityRole="button"
           >
@@ -156,7 +173,7 @@ export function TableView({
             <OpponentStrip
               player={p}
               isCurrent={i === turnIndex}
-              bubble={talk && talk.playerId === p.id ? talk : null}
+              bubble={said?.[p.id] ?? (talk && talk.playerId === p.id ? talk : null)}
               note={noteOn?.(p)}
             />
           </View>
@@ -235,11 +252,12 @@ const styles = StyleSheet.create({
     // Lets the last strip scroll clear of the floating caption.
     paddingBottom: 14,
   },
-  // The badge sits centred; the log button rides the right edge.
+  // The badge sits centred; the buttons ride the edges.
   tableHeader: { justifyContent: 'center', zIndex: 10 },
-  historyBtn: {
+  historyBtn: { right: 0 },
+  chatBtn: { left: 0 },
+  headerBtn: {
     position: 'absolute',
-    right: 0,
     top: 0,
     // Above the badge's full-width row, which would otherwise take the tap.
     zIndex: 11,

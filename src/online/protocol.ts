@@ -47,13 +47,20 @@ export function newToken(): string {
 }
 
 export const NAME_LIMIT = 16;
+/** What fits in a speech bubble. */
+export const LINE_LIMIT = 60;
 
-/** A name fit to show everyone: one line, no invisible control characters
- *  (some flip the text around them), and no longer than setup allows. */
-export function cleanName(name: string): string {
-  const visible = name.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ');
-  return [...visible.replace(/\s+/g, ' ').trim()].slice(0, NAME_LIMIT).join('').trim();
+/** Text fit to show everyone: one line, no invisible control characters
+ *  (some flip the text around them), and no longer than `limit`. */
+function clean(text: string, limit: number): string {
+  const visible = text.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ');
+  return [...visible.replace(/\s+/g, ' ').trim()].slice(0, limit).join('').trim();
 }
+
+/** A name, no longer than setup allows. */
+export const cleanName = (name: string): string => clean(name, NAME_LIMIT);
+/** Something a player says across the table. */
+export const cleanLine = (text: string): string => clean(text, LINE_LIMIT);
 
 // ─── From a player's device to the table ─────────────────────────────────────
 
@@ -83,6 +90,8 @@ export type ClientMessage =
    *  never mistaken for one on the table as it is now. */
   | { t: 'move'; deal: number; turn: number; move: Move }
   | { t: 'name'; name: string }
+  /** Say something across the table. */
+  | { t: 'say'; text: string }
   /** Take your cards back from the bot playing them. */
   | { t: 'back' }
   | { t: 'leave' }
@@ -140,9 +149,17 @@ export interface GameMessage {
   talk: Talk | null;
 }
 
+/** A player said something: the player in the game, and their line. */
+export interface SaidMessage {
+  t: 'said';
+  player: number;
+  text: string;
+}
+
 export type TableMessage =
   | { t: 'room'; room: Room }
   | GameMessage
+  | SaidMessage
   | { t: 'bye'; reason: ByeReason };
 
 // ─── Reading what arrives ────────────────────────────────────────────────────
@@ -212,6 +229,7 @@ export function readClientMessage(raw: unknown): ClientMessage | null {
     m.t === 'hello' ? typeof m.version === 'number' && isText(m.token) && m.token !== '' && isText(m.name)
     : m.t === 'move' ? isIndex(m.deal) && isIndex(m.turn) && isMove(m.move)
     : m.t === 'name' ? isText(m.name)
+    : m.t === 'say' ? isText(m.text)
     : m.t === 'change' ? isChange(m.change)
     : m.t === 'back' || m.t === 'leave';
   return ok ? (m as unknown as ClientMessage) : null;
@@ -222,6 +240,9 @@ export function readTableMessage(raw: unknown): TableMessage | null {
   const m = readJson(raw);
   if (!m) return null;
   if (m.t === 'bye') return isText(m.reason) ? (m as unknown as TableMessage) : null;
+  if (m.t === 'said') {
+    return isIndex(m.player) && isText(m.text) ? (m as unknown as TableMessage) : null;
+  }
   if (m.t === 'room') {
     const r = m.room;
     const ok = isObject(r) && Array.isArray(r.seats) && isIndex(r.you) && r.you < r.seats.length;
