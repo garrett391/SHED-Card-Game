@@ -9,6 +9,7 @@ import {
   EyeOff,
   FireExtinguisher,
   Flame,
+  Globe,
   LucideIcon,
   Medal,
   Radiation,
@@ -33,6 +34,7 @@ const ICONS: Record<AchievementId, LucideIcon> = {
   'cracking-aces': Spade,
   'hat-trick': Medal,
   unshedable: Flame,
+  'long-distance': Globe,
   keeper: ScrollText,
   'without-a-scratch': ShieldCheck,
 };

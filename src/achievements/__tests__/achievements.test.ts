@@ -172,8 +172,19 @@ describe('achievements', () => {
       const ctx = { streak: 2, campaign: null };
       expect(gameOverAchievements(over, stats, ctx, 0)).toEqual({ earned: [], humanPlayed: true, humanWon: false });
       expect(gameOverAchievements(over, stats, ctx, 1)).toEqual({
-        earned: ['novice-duelist', 'master-duelist', 'hat-trick'], humanPlayed: true, humanWon: true,
+        earned: ['novice-duelist', 'master-duelist', 'hat-trick', 'long-distance'], humanPlayed: true, humanWon: true,
       });
+    });
+
+    test('Long-Distance Duelist: an online win, with somebody else there', () => {
+      const won = (players: Player[], me?: number) => gameOverAchievements(
+        { ...game({ players }), phase: 'gameOver' as const, winnerId: 0 }, newGameStats(players.length),
+        { streak: 0, campaign: null }, me,
+      ).earned;
+      expect(won([player(), bot(), player()], 0)).toEqual(['long-distance']);
+      expect(won([player(), bot(), bot()], 0)).toEqual([]); // only bots for company
+      expect(won([player(), player()], 1)).toEqual([]); // somebody else's win
+      expect(won([player(), player()])).toEqual([]); // one device, passed around
     });
   });
 });

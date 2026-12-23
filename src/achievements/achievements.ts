@@ -27,6 +27,7 @@ export type AchievementId =
   | 'cracking-aces'
   | 'hat-trick'
   | 'unshedable'
+  | 'long-distance'
   | 'keeper'
   | 'without-a-scratch';
 
@@ -61,6 +62,8 @@ export const ACHIEVEMENTS: Achievement[] = [
     description: 'Win three games in a row.' },
   { id: 'unshedable', name: 'Unshedable',
     description: 'Win five games in a row.' },
+  { id: 'long-distance', name: 'Long-Distance Duelist',
+    description: 'Win an online game with at least one other person at the table.' },
   { id: 'keeper', name: 'Keeper of the Teachings',
     description: 'Restore every table in the campaign.' },
   { id: 'without-a-scratch', name: 'Without a Scratch',
@@ -223,6 +226,10 @@ export function gameOverAchievements(
     const streak = ctx.streak + 1;
     if (streak >= 3) earned.push('hat-trick');
     if (streak >= 5) earned.push('unshedable');
+    // Online, and not just against the bots filling the seats.
+    if (me !== undefined && state.players.some((p, i) => i !== me && !p.isBot)) {
+      earned.push('long-distance');
+    }
   }
 
   const c = ctx.campaign;
