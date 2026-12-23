@@ -47,10 +47,13 @@ jobs:
       # shouldn't come with a 404.
       # iPhones take the Home Screen icon and its name from the page, so
       # the export is told where they are (public/apple-touch-icon.png).
-      - name: Home Screen icon
+      # They also colour the strip behind the clock and battery from the
+      # page, which is white unless it says otherwise: the title bar's green.
+      - name: Home Screen icon and page colour
         run: |
-          sed -i 's|</head>|<link rel="apple-touch-icon" href="/${{ github.event.repository.name }}/apple-touch-icon.png" /><meta name="apple-mobile-web-app-title" content="Shed" /></head>|' dist/index.html
+          sed -i 's|</head>|<link rel="apple-touch-icon" href="/${{ github.event.repository.name }}/apple-touch-icon.png" /><meta name="apple-mobile-web-app-title" content="Shed" /><meta name="theme-color" content="#0a2a20" /><style>html,body{background-color:#0a2a20}</style></head>|' dist/index.html
           grep -q apple-touch-icon dist/index.html
+          grep -q theme-color dist/index.html
           test -f dist/apple-touch-icon.png
 
       - run: |
