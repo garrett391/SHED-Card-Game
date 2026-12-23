@@ -11,6 +11,8 @@
  *     so the radio comes back on it, still paused.
  *   - Audio persists across screen navigations (store + Sound live
  *     outside the component tree).
+ *   - A stream is only connected when play is pressed, and pausing lets it
+ *     go. One opened ahead of time goes stale and plays as silence.
  *
  * HTTPS everywhere:
  *   iOS ATS and Android 9+ block cleartext (http://) by default, so every
@@ -256,120 +258,98 @@ interface RadioStore {
   setStation: (index: number) => Promise<void>;
 }
 
-export const useRadioStore = create<RadioStore>((set, get) => ({
-  isPlaying: false,
-  isLoading: false,
-  stationIndex: 0,
-  loadError: null,
+/** Counts tune-ins, so one overtaken by a newer tap gives way to it. */
+let _tuning = 0;
 
-  init: async () => {
-    if (_initialized) return;
-    _initialized = true;
-    set({ isLoading: true });
+/** Let go of whatever is loaded. */
+async function unload() {
+  const sound = _sound;
+  _sound = null;
+  if (!sound) return;
+  sound.setOnPlaybackStatusUpdate(null);
+  try { await sound.stopAsync(); } catch { /* already stopped */ }
+  try { await sound.unloadAsync(); } catch { /* already gone */ }
+}
 
-    try {
-      await Audio.setAudioModeAsync({
-        playsInSilentModeIOS: true,
-        staysActiveInBackground: true,
-      });
-
-      const index = await savedStationIndex();
-      set({ stationIndex: index });
-      _sound = await loadSound(STATIONS[index].urls);
-      if (!_sound) {
-        set({ isLoading: false });
-        return;
-      }
-      attachRecovery(_sound, set, get);
-
-      // Don't autoplay — wait for the user to click play.
-      set({ isPlaying: false, isLoading: false });
-    } catch {
-      set({ isLoading: false });
-    }
-  },
-
-  toggle: async () => {
-    if (!_sound) return;
-    const { isPlaying, stationIndex } = get();
-    try {
-      if (isPlaying) {
-        await _sound.pauseAsync();
-        _wantsToPlay = false;
-        set({ isPlaying: false });
-      } else {
-        await _sound.playAsync();
-        _wantsToPlay = true;
-        set({ isPlaying: true, loadError: null });
-      }
-    } catch {
-      // If the stream died, try reloading the current station.
-      try {
-        set({ isLoading: true });
-        await _sound.unloadAsync();
-        _sound = await loadSound(STATIONS[stationIndex].urls);
-        if (_sound) {
-          attachRecovery(_sound, set, get);
-          await _sound.playAsync();
-          _wantsToPlay = true;
-          set({ isPlaying: true, isLoading: false, loadError: null });
-        } else {
-          set({ isLoading: false, loadError: 'Stream unavailable' });
-        }
-      } catch {
-        set({ isLoading: false });
-      }
-    }
-  },
-
-  setStation: async (index: number) => {
-    const { stationIndex } = get();
-
-    // Re-tapping the station that's already loaded: just (re)start it.
-    if (index === stationIndex && _sound) {
-      try {
-        await _sound.playAsync();
-        _wantsToPlay = true;
-        set({ isPlaying: true, loadError: null });
-      } catch {
-        // fall through to a full reload below
-      }
-      if (get().isPlaying) return;
-    }
-
+export const useRadioStore = create<RadioStore>((set, get) => {
+  /**
+   * Connect to a station afresh and play it. Always a new connection: a live
+   * stream that was opened earlier and left waiting (loaded when the app
+   * opened, or paused for a while) has usually been dropped by the station,
+   * and playing it gives silence.
+   */
+  const tuneIn = async (index: number) => {
+    const mine = ++_tuning;
+    _wantsToPlay = true;
     set({ isLoading: true, stationIndex: index, loadError: null });
-    useProfileStore.getState().setRadioStationId(STATIONS[index].id);
-
-    // Tear down whatever's currently loaded.
-    try {
-      await _sound?.stopAsync();
-      await _sound?.unloadAsync();
-    } catch {
-      /* ignore */
-    }
-    _sound = null;
-
-    // Load + play the chosen station.
-    try {
-      _sound = await loadSound(STATIONS[index].urls);
-      if (_sound) {
-        attachRecovery(_sound, set, get);
-        await _sound.playAsync();
-        _wantsToPlay = true;
-        set({ isPlaying: true, isLoading: false });
-      } else {
-        set({
-          isPlaying: false,
-          isLoading: false,
-          loadError: `Couldn't connect to ${STATIONS[index].name}`,
-        });
-      }
-    } catch {
+    const failed = () => {
+      _wantsToPlay = false;
       set({
-        isLoading: false,
         isPlaying: false,
+        isLoading: false,
         loadError: `Couldn't connect to ${STATIONS[index].name}`,
       });
+    };
+    try {
+      await unload();
+      const sound = await loadSound(STATIONS[index].urls);
+      if (mine !== _tuning) {
+        // Another station was picked, or pause pressed, while this loaded.
+        try { await sound?.unloadAsync(); } catch { /* ignore */ }
+        return;
+      }
+      if (!sound) return failed();
+      _sound = sound;
+      attachRecovery(sound, set, get);
+      await sound.playAsync();
+      if (mine !== _tuning) return;
+      set({ isPlaying: true, isLoading: false });
+    } catch {
+      if (mine === _tuning) failed();
     }
-  },
-}));
+  };
+
+  return {
+    isPlaying: false,
+    isLoading: false,
+    stationIndex: 0,
+    loadError: null,
+
+    init: async () => {
+      if (_initialized) return;
+      _initialized = true;
+      try {
+        await Audio.setAudioModeAsync({
+          playsInSilentModeIOS: true,
+          staysActiveInBackground: true,
+        });
+      } catch {
+        /* the defaults will do */
+      }
+      // Nothing is loaded until play is pressed: see tuneIn.
+      const index = await savedStationIndex();
+      if (_tuning === 0) set({ stationIndex: index });
+    },
+
+    toggle: async () => {
+      const { isPlaying, isLoading, stationIndex } = get();
+      if (isPlaying || isLoading) {
+        // Live radio has nothing to pause: stop, and connect again on play.
+        _tuning++;
+        _wantsToPlay = false;
+        set({ isPlaying: false, isLoading: false });
+        await unload();
+      } else {
+        await tuneIn(stationIndex);
+      }
+    },
+
+    setStation: async (index: number) => {
+      const { stationIndex, isPlaying, isLoading } = get();
+      // Tapping the station that's already on (or on its way) changes nothing.
+      if (index === stationIndex && (isPlaying || isLoading)) return;
+      useProfileStore.getState().setRadioStationId(STATIONS[index].id);
+      await tuneIn(index);
+    },
+  };
+});
