@@ -5,10 +5,10 @@
  *
  * Campaign, Free play and Play online are the big choices; Records,
  * Achievements (Feats, to fit a tile), Tutorial and Rules sit in a row
- * beneath. Each of the three keeps its own game in progress: its button
- * says so and goes back to it, with a small button beside it for the
- * section itself (the map, a new table). Playing online takes a browser,
- * so the apps don't offer it.
+ * beneath. A big button always opens its section (the map, a new table).
+ * Each keeps its own game in progress: the button says so, and a Resume
+ * button at its right-hand end goes back to it. Playing online takes a
+ * browser, so the apps don't offer it.
  */
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ReactNode, useCallback } from 'react';
@@ -137,14 +137,8 @@ export default function HomeScreen() {
                 icon={<MapIcon size={26} color={lit === 'campaign' ? INK : scene.accent} strokeWidth={2} />}
                 title="Campaign"
                 note={campaignGame ? resumeNote(campaignGame) : campaignNote}
-                onPress={campaignGame ? () => resume('campaign') : () => router.push('/campaign')}
-                other={
-                  campaignGame && {
-                    title: 'Map',
-                    label: 'Open the campaign map',
-                    onPress: () => router.push('/campaign'),
-                  }
-                }
+                onPress={() => router.push('/campaign')}
+                other={campaignGame && resumeButton(campaignGame, () => resume('campaign'))}
               />
               <BigButton
                 scene={scene}
@@ -159,14 +153,8 @@ export default function HomeScreen() {
                 }
                 title="Free play"
                 note={freePlayGame ? resumeNote(freePlayGame) : freePlayNote}
-                onPress={freePlayGame ? () => resume('freePlay') : () => router.push('/setup')}
-                other={
-                  freePlayGame && {
-                    title: 'New',
-                    label: 'Set up a new free play table',
-                    onPress: () => router.push('/setup'),
-                  }
-                }
+                onPress={() => router.push('/setup')}
+                other={freePlayGame && resumeButton(freePlayGame, () => resume('freePlay'))}
               />
               {Platform.OS === 'web' && (
                 <BigButton
@@ -248,9 +236,19 @@ function Fade({
 }
 
 /** What a section's button says while it has a game waiting. Kept short:
- *  it shares the line with the small button. */
+ *  it shares the line with the Resume button. */
 function resumeNote(game: GameState): string {
-  return `${game.phase === 'gameOver' ? 'See results' : 'Resume'} · ${game.ruleConfig.name}`;
+  return `${game.phase === 'gameOver' ? 'Finished' : 'In play'} · ${game.ruleConfig.name}`;
+}
+
+/** The button that goes back to that game. */
+function resumeButton(game: GameState, onPress: () => void) {
+  const over = game.phase === 'gameOver';
+  return {
+    title: over ? 'Results' : 'Resume',
+    label: over ? `See the results at ${game.ruleConfig.name}` : `Resume ${game.ruleConfig.name}`,
+    onPress,
+  };
 }
 
 function BigButton({
@@ -271,8 +269,8 @@ function BigButton({
   title: string;
   note: string;
   onPress: () => void;
-  /** A second, smaller thing to do, at the button's right-hand end. It takes
-   *  the place of the arrow. */
+  /** A second thing to do (back to the game in progress), as a solid button
+   *  at the right-hand end. It takes the place of the arrow. */
   other?: { title: string; label: string; onPress: () => void } | null;
 }) {
   const ink = primary ? INK : scene.accent;
@@ -320,11 +318,13 @@ function BigButton({
           hitSlop={6}
           style={({ pressed }) => [
             styles.bigOther,
-            { borderColor: primary ? 'rgba(32,20,10,0.45)' : scene.line },
+            { backgroundColor: ink },
             pressed && styles.pressed,
           ]}
         >
-          <Text style={[styles.bigOtherText, { color: ink }]}>{other.title}</Text>
+          <Text style={[styles.bigOtherText, { color: primary ? scene.accent : INK }]}>
+            {other.title}
+          </Text>
         </Pressable>
       )}
     </View>
@@ -399,10 +399,9 @@ const styles = StyleSheet.create({
   bigMainShared: { paddingRight: 10 },
   bigOther: {
     marginRight: 12,
-    paddingHorizontal: 11,
-    height: 36,
+    paddingHorizontal: 13,
+    height: 40,
     justifyContent: 'center',
-    borderWidth: 1.5,
     borderRadius: 10,
   },
   bigOtherText: { fontSize: 13, fontWeight: '800' },

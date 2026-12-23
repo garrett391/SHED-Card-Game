@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { playSfx } from '../src/audio/sfx';
 import { Button } from '../src/components/Button';
+import { OnlineLeaveButton } from '../src/components/LeaveButton';
 import { OnlineLobby } from '../src/components/online/OnlineLobby';
 import { OnlineResults } from '../src/components/online/OnlineResults';
 import { OnlineStart } from '../src/components/online/OnlineStart';
@@ -77,15 +78,23 @@ export default function OnlineScreen() {
   return seated ? <AtTable onLeave={leave} /> : <OnTheWay onLeave={leave} />;
 }
 
-/** The title bar. During a game there's no way back but "Leave table" in
- *  Settings or the buttons on the results, as at a table on this device. */
-function Header({ title, inGame = false }: { title: string; inGame?: boolean }) {
+/** The title bar. During a game the back arrow gives way to a Leave button
+ *  (the results have their own buttons), as at a table on this device. */
+function Header({
+  title,
+  inGame = false,
+  leave = false,
+}: {
+  title: string;
+  inGame?: boolean;
+  leave?: boolean;
+}) {
   return (
     <Stack.Screen
       options={{
         title,
         headerBackVisible: !inGame,
-        headerLeft: inGame ? () => null : undefined,
+        headerLeft: inGame ? () => (leave ? <OnlineLeaveButton /> : null) : undefined,
       }}
     />
   );
@@ -138,7 +147,7 @@ function AtTable({ onLeave }: { onLeave: () => void }) {
   if (phase === 'swap') {
     return (
       <>
-        <Header title="Swap cards" inGame />
+        <Header title="Swap cards" inGame leave />
         <OnlineSwap key={deal} />
       </>
     );
@@ -146,7 +155,7 @@ function AtTable({ onLeave }: { onLeave: () => void }) {
   if (phase === 'playing' || (phase === 'gameOver' && watched === deal && playedOut !== deal)) {
     return (
       <>
-        <Header title="Shed" inGame />
+        <Header title="Shed" inGame leave />
         <OnlineTable key={deal} onFinished={() => setPlayedOut(deal)} />
       </>
     );

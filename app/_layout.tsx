@@ -26,6 +26,7 @@ import { useCampaignStore } from '../src/store/campaignStore';
 import { FOLLOW_CAMPAIGN, homeScene, unlockedScenes } from '../src/campaign/homeScenes';
 import { useOnlineStore } from '../src/online/onlineStore';
 import { useConfirm } from '../src/table/useConfirm';
+import { LeaveButton } from '../src/components/LeaveButton';
 
 // ---------------------------------------------------------------------------
 // SettingsButton  (lives in the header of every screen)
@@ -404,13 +405,13 @@ export default function RootLayout() {
         <Stack.Screen name="setup" options={{ title: 'Players' }} />
         <Stack.Screen name="tutorial" options={{ title: 'Tutorial' }} />
         <Stack.Screen name="swap" options={{ title: 'Swap cards' }} />
-        {/* No way back from the table or the results: Settings has "Leave
-            table", and game over has its own buttons. headerBackVisible
-            covers native; the web header ignores it and shows an arrow
-            unless headerLeft is set. */}
+        {/* No back arrow at the table or the results: the table has a Leave
+            button in its place (and in Settings), and game over has its own
+            buttons. headerBackVisible covers native; the web header ignores
+            it and shows an arrow unless headerLeft is set. */}
         <Stack.Screen
           name="game"
-          options={{ title: 'Shed', headerBackVisible: false, headerLeft: () => null }}
+          options={{ title: 'Shed', headerBackVisible: false, headerLeft: () => <LeaveButton /> }}
         />
         <Stack.Screen
           name="game-over"
