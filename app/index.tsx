@@ -10,8 +10,8 @@
  * section itself (the map, a new table). Playing online takes a browser,
  * so the apps don't offer it.
  */
-import { useRouter } from 'expo-router';
-import { ReactNode } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { ReactNode, useCallback } from 'react';
 import {
   Image,
   Platform,
@@ -22,6 +22,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { setPageColour } from '../src/web/pageColour';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import Constants from 'expo-constants';
@@ -79,6 +80,15 @@ export default function HomeScreen() {
   const lastTable = useProfileStore((s) => s.lastTable);
   const scene = homeScene(completed, pinned);
   const appVersion = Constants.expoConfig?.version ?? '0.0.0';
+
+  // While Home is showing, the browser's own bars take the scene's colour;
+  // on every other screen they match the title bar.
+  useFocusEffect(
+    useCallback(() => {
+      setPageColour(scene.base);
+      return () => setPageColour(theme.color.feltBgDark);
+    }, [scene.base]),
+  );
 
   const done = PRESET_ORDER.filter((id) => completed[id]).length;
   const campaignNote =
