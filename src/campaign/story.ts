@@ -87,28 +87,28 @@ export const CINEMATICS: Record<string, Cinematic> = {
         'Once upon a time, in a distant land, there lived three ordinary friends.',
     },
     {
-      image: require('../../assets/story/intro1.png'),
+      image: require('../../assets/story/intro1.jpg'),
       caption:
         'Nick, Garrett and Erich.\nThey loved games, jokes, and a pint of ale.',
     },
     {
-      image: require('../../assets/story/intro2.png'),
+      image: require('../../assets/story/intro2.jpg'),
       caption:
         'One night, a stranger burst in.\nNothing would ever be the same.',
     },
     {
-      image: require('../../assets/story/intro3.png'),
+      image: require('../../assets/story/intro3.jpg'),
       caption:
         'He called himself Jake the Elder.\nIn the old wood, he taught them\nthe ancient ways of Shed.',
     },
     {
-      image: require('../../assets/story/intro4.png'),
+      image: require('../../assets/story/intro4.jpg'),
       caption:
         'First, the one law: meets or beats.\nThen he revealed the four sacred cards.',
     },
     {
       // The art shows only the 2, 7 and 10; the missing 8 is the joke.
-      image: require('../../assets/story/intro5.png'),
+      image: require('../../assets/story/intro5.jpg'),
       caption:
         'The 2 resets. The 7 keeps it low.\nThe 10 burns it all.\nAnd the 8? The 8 you never see.',
     },
@@ -118,12 +118,12 @@ export const CINEMATICS: Record<string, Cinematic> = {
         'Cards of the same rank may be played together. Lay down all four, and the pile burns.',
     },
     {
-      image: require('../../assets/story/its_all_up_here.png'),
+      image: require('../../assets/story/its_all_up_here.jpg'),
       caption:
         'Jake wrote none of it down.\nThe rules lived only in the telling.',
     },
     {
-      image: require('../../assets/story/the_duel.png'),
+      image: require('../../assets/story/the_duel.jpg'),
       caption:
         'Night after night, they lost and learned,\nuntil each could face the master alone.',
     },
@@ -132,22 +132,22 @@ export const CINEMATICS: Record<string, Cinematic> = {
   // ── The spreading — Act II, the disciples become teachers ──────────────
   'the-spreading': [
     {
-      image: require('../../assets/story/teaching1.png'),
+      image: require('../../assets/story/teaching1.jpg'),
       caption:
         'Once they had mastered the game, Jake sent them out to carry the teachings to every corner of the land.',
     },
     {
-      image: require('../../assets/story/teaching2.png'),
+      image: require('../../assets/story/teaching2.jpg'),
       caption:
         'So they set out beneath the full moon,\ntoward a town that had never known the game.',
     },
     {
-      image: require('../../assets/story/teaching3.png'),
+      image: require('../../assets/story/teaching3.jpg'),
       caption:
         'They taught all who would sit.\nFarmhand and noble alike rose from the table changed.',
     },
     {
-      image: require('../../assets/story/intro6.png'),
+      image: require('../../assets/story/intro6.jpg'),
       caption:
         'For a time, there was harmony at every table…',
     },
@@ -170,7 +170,7 @@ export const CINEMATICS: Record<string, Cinematic> = {
         'The blasphemer was Justin, first of the dissenters. He taught that an 8 could never be played on a 7: not even the 8 stood above the law.',
     },
     {
-      image: require('../../assets/story/schism-justin2.png'),
+      image: require('../../assets/story/schism-justin2.jpg'),
       caption:
         "He preached that Jake's rules were too soft, and that his way was the only true path.",
     },
@@ -184,7 +184,7 @@ export const CINEMATICS: Record<string, Cinematic> = {
   // ── The Computer Lord ───────────────────────────────────────────────────
   'super-tens': [
     {
-      image: require('../../assets/story/schism-justin-defeated.png'),
+      image: require('../../assets/story/schism-justin-defeated.jpg'),
       caption: "Justin's schism had fallen, but there was no peace.",
     },
     {
@@ -203,12 +203,12 @@ export const CINEMATICS: Record<string, Cinematic> = {
         'Robot peasants worked fields of copper and wire. None had met Jake, yet all of them knew the rules, as their ruler had taught them.',
     },
     {
-      image: require('../../assets/story/greg-computer-lord1.png'),
+      image: require('../../assets/story/greg-computer-lord1.jpg'),
       caption:
         'At the heart of this strange land sat a table where the rules were whatever its master said they were.',
     },
     {
-      image: require('../../assets/story/greg-computer-lord2.png'),
+      image: require('../../assets/story/greg-computer-lord2.jpg'),
       caption:
         'Its master: Greg, the Computer Lord, keeper of ancient machines. He wrote rules the way he wrote code, and his machines ran them without question.',
     },
@@ -303,7 +303,7 @@ export const CINEMATICS: Record<string, Cinematic> = {
       caption: 'Free again, Justin preached to a bigger, angrier congregation: the 8 itself was the heresy. As long as one existed, someone would play it on a 7.',
     },
     {
-      image: require('../../assets/story/schism-justin3.png'),
+      image: require('../../assets/story/schism-justin3.jpg'),
       caption: 'So his followers burned every deck that still played the old way, and every 8 they could find, once and for all.',
     },
     {
@@ -356,12 +356,12 @@ export const CINEMATICS: Record<string, Cinematic> = {
         'The Council broke apart, each dissenter back to their own table. For the first time in a long while, every table played true.',
     },
     {
-      image: require('../../assets/story/ending-north.png'),
+      image: require('../../assets/story/ending-north.jpg'),
       caption:
         'Then the fog at the edge of the world began to thin, and a tower no map had ever shown rose out of it.',
     },
     {
-      image: require('../../assets/story/ending-tower.png'),
+      image: require('../../assets/story/ending-tower.jpg'),
       caption:
         'In its highest window, a single light. Someone up there was writing.',
     },

@@ -10,13 +10,13 @@
  * `seenCinematics` is still recorded, though nothing reads it right now.
  *
  * Scenes fade in on entry (image + caption together). expo-image renders
- * PNGs and animated GIF/WebP alike, so "simple GIF" scenes need no special
+ * JPEGs and animated GIF/WebP alike, so "simple GIF" scenes need no special
  * handling. Scenes without art render as caption-only title cards.
  */
 import { Image } from 'expo-image';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { playSfx } from '../src/audio/sfx';
 import { CINEMATICS } from '../src/campaign/story';
@@ -25,6 +25,10 @@ import { useCampaignStore } from '../src/store/campaignStore';
 
 /** Height of the strip holding ‹ Back and Skip ▸, below the safe area. */
 const TOP_BAR = 52;
+/** The caption's own height: its top margin and three reserved lines. */
+const CAPTION_ROOM = 22 + 26 * 3;
+/** Widest the art's frame gets on a big screen. */
+const FRAME_MAX = 760;
 
 export default function CinematicScreen() {
   const router = useRouter();
@@ -34,6 +38,14 @@ export default function CinematicScreen() {
   const insets = useSafeAreaInsets();
   const topBar = insets.top + TOP_BAR;
   const bottom = insets.bottom;
+  // The art's frame is the same widescreen shape for every scene: as wide as
+  // the screen allows, and never so tall that it pushes the caption off.
+  const win = useWindowDimensions();
+  const room = win.height - (topBar + 8) - (96 + bottom) - CAPTION_ROOM;
+  const frameWidth = Math.max(160, Math.min(win.width - 40, FRAME_MAX, (room * 16) / 9));
+  // Placed from the top rather than centred with its caption, so a caption
+  // that runs to a fourth line doesn't nudge the art.
+  const frameTop = Math.max(0, (room - (frameWidth * 9) / 16) / 2);
   const scenes = preset ? CINEMATICS[preset] : undefined;
 
   const [index, setIndex] = useState(0);
@@ -97,13 +109,13 @@ export default function CinematicScreen() {
 
   return (
     <Pressable style={styles.container} onPress={advance}>
-      <Animated.View style={[styles.sceneWrap, { paddingTop: topBar + 8, paddingBottom: 96 + bottom }, { opacity: fade }]}>
+      <Animated.View style={[styles.sceneWrap, !scene.image && styles.captionOnly, { paddingTop: topBar + 8, paddingBottom: 96 + bottom }, { opacity: fade }]}>
         {scene.image ? (
-          <View style={styles.frame}>
+          <View style={[styles.frame, { width: frameWidth, marginTop: frameTop }]}>
             <Image
               source={scene.image}
               style={styles.image}
-              contentFit="contain"
+              contentFit="cover"
               transition={0}
             />
           </View>
@@ -167,24 +179,19 @@ const styles = StyleSheet.create({
   },
   sceneWrap: {
     flex: 1,
-    justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
     // paddingTop / paddingBottom are set inline from the safe-area insets.
   },
   frame: {
-    // Every scene's art lives in this SAME box; differing aspect ratios
-    // letterbox inside it instead of resizing the scene. The faint backdrop
-    // and border make the letterboxing read as a deliberate frame.
-    width: '100%',
-    flex: 1,
-    maxHeight: '72%',
+    // Every scene's art fills this SAME widescreen box, so nothing shifts
+    // from scene to scene. Its width is set inline from the screen's size.
+    aspectRatio: 16 / 9,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: 'rgba(232,227,213,0.12)',
     backgroundColor: 'rgba(255,255,255,0.03)',
     overflow: 'hidden',
-    padding: 8,
   },
   image: {
     width: '100%',
@@ -199,6 +206,9 @@ const styles = StyleSheet.create({
   preloadImg: {
     width: 1,
     height: 1,
+  },
+  captionOnly: {
+    justifyContent: 'center',
   },
   titleCard: {
     height: 1, // caption-only scenes: caption centers on the dark felt

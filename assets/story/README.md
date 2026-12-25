@@ -3,12 +3,13 @@
 Full-screen scene images for the between-level cinematics defined in
 src/campaign/story.ts.
 
-Formats: PNG, or animated GIF/WebP (rendered by expo-image — a GIF is a
-drop-in: require it exactly like a PNG, no code change).
+Formats: JPEG, or animated GIF/WebP (rendered by expo-image; a GIF is a
+drop-in: require it exactly like a JPEG, no code change).
 
-Sizing: portrait or square works best; scenes render with contentFit
-"contain" on a dark background, so any aspect ratio is safe. Keep files
-reasonably sized (< ~2 MB each) — they ship in the app bundle.
+Sizing: widescreen, 16:9, about 1376 x 774. Every scene fills the same 16:9
+frame (contentFit "cover"), so art in another shape gets its edges cut off.
+Crop it to 16:9 first. Keep files small (under about 400 KB each); they ship
+in the app bundle.
 
 story.ts is the source of truth for which file each scene uses.
 
